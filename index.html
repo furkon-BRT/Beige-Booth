@@ -669,7 +669,7 @@
       }, 2600);
     }
     
-    const PUBLIC_URL = ' https://furkon-brt.github.io/Beige-Booth/';
+    const PUBLIC_URL = 'https://furkon-brt.github.io/Beige-Booth/';
     async function shareAppLink() {
       const url = PUBLIC_URL;
       if (navigator.share) {
@@ -709,34 +709,56 @@
 
       if (mediaStream) {
         mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
       }
 
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      const showError = (msg, dotClass) => {
         fallback.classList.remove('hidden');
-        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 border border-[#1A1A1A]';
-        statusText.textContent = 'โหมดอัปโหลดรูปภาพ';
+        statusDot.className = `w-2.5 h-2.5 rounded-full ${dotClass} border border-[#1A1A1A]`;
+        statusText.textContent = msg;
+      };
+
+      statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 border border-[#1A1A1A]';
+      statusText.textContent = 'กำลังขอสิทธิ์ใช้กล้อง...';
+
+      if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showError('เบราว์เซอร์นี้ไม่รองรับกล้อง (ลองเปิดด้วย Chrome/Safari)', 'bg-amber-500');
         return;
       }
 
-      try {
-        mediaStream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: state.facingMode,
-            width: { ideal: 1280 },
-            height: { ideal: 960 },
-          },
-          audio: false,
-        });
-        video.srcObject = mediaStream;
-        fallback.classList.add('hidden');
-        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 border border-[#1A1A1A]';
-        statusText.textContent = 'กล้องพร้อมใช้งาน';
-        applyVideoTransform();
-      } catch (err) {
-        fallback.classList.remove('hidden');
-        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 border border-[#1A1A1A]';
-        statusText.textContent = 'ไม่พบกล้อง (ใช้อัปโหลดรูปได้)';
+      const attempts = [
+        { video: { facingMode: state.facingMode, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false },
+        { video: { facingMode: state.facingMode }, audio: false },
+        { video: true, audio: false },
+      ];
+
+      let lastErr = null;
+      for (const constraints of attempts) {
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+          break;
+        } catch (err) {
+          lastErr = err;
+          console.error('getUserMedia error:', err.name, err.message);
+          if (err && err.name === 'NotAllowedError') break;
+        }
       }
+
+      if (!mediaStream) {
+        const name = (lastErr && lastErr.name) || 'Unknown';
+        if (name === 'NotAllowedError') showError('ยังไม่ได้อนุญาตใช้กล้อง (กดไอคอนกุญแจข้างช่อง URL แล้วเลือก อนุญาต)', 'bg-rose-500');
+        else if (name === 'NotFoundError') showError('ไม่พบกล้องในอุปกรณ์นี้', 'bg-rose-500');
+        else if (name === 'NotReadableError') showError('กล้องถูกใช้งานโดยแอปอื่นอยู่ ปิดแอปนั้นแล้วลองใหม่', 'bg-rose-500');
+        else showError(`เปิดกล้องไม่ได้ (${name})`, 'bg-rose-500');
+        return;
+      }
+
+      video.srcObject = mediaStream;
+      try { await video.play(); } catch (e) {}
+      fallback.classList.add('hidden');
+      statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 border border-[#1A1A1A]';
+      statusText.textContent = 'กล้องพร้อมใช้งาน';
+      applyVideoTransform();
     }
 
     function applyVideoTransform() {
@@ -1634,6 +1656,7 @@
         }
         ctx.restore();
       });
+    }
 
     // ==========================================
     // 10. CANVAS POINTER/TOUCH DRAG FOR STICKERS
