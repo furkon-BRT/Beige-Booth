@@ -472,10 +472,34 @@
             <!-- Populated by JS -->
           </div>
 
-          <div class="flex items-center gap-3 pt-1">
-            <span class="text-xs font-semibold whitespace-nowrap">ขนาดสติ๊กเกอร์</span>
-            <input type="range" id="stickerSizeSlider" min="36" max="140" value="76" oninput="updateSelectedStickerSize(this.value)" class="w-full accent-[#1A1A1A] cursor-pointer" />
-            <span id="stickerSizeVal" class="text-xs font-mono font-bold w-8 text-right">76</span>
+          <!-- Selected Sticker Controls -->
+          <div id="selectedStickerControls" class="hidden bg-[#F3ECE1] border-2 border-[#1A1A1A] rounded-xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold flex items-center gap-1.5"><span>🎯</span> ปรับแต่งสติ๊กเกอร์ที่เลือก</span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="duplicateSelectedSticker()" class="neo-pill bg-[#FAF6F0] px-2.5 py-1 text-[11px] font-semibold hover:bg-[#EAE0D0]">📄 ทำซ้ำ</button>
+                <button onclick="deleteSelectedSticker()" class="neo-pill bg-[#F9D1DF] px-2.5 py-1 text-[11px] font-semibold text-[#7A3B52] hover:opacity-90">🗑️ ลบ</button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xs font-semibold whitespace-nowrap">หมุน (องศา)</span>
+                <input type="range" id="stickerRotateSlider" min="-180" max="180" value="0" oninput="setSelectedStickerRotation(this.value)" class="w-full accent-[#1A1A1A] cursor-pointer" />
+                <span id="stickerRotateVal" class="text-xs font-mono font-bold w-10 text-right">0°</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button onclick="nudgeSelectedStickerRotation(-15)" class="neo-btn bg-[#FAF6F0] py-1 text-[11px] font-semibold hover:bg-[#EAE0D0]">↺ -15°</button>
+                <button onclick="setSelectedStickerRotation(0)" class="neo-btn bg-[#FAF6F0] py-1 text-[11px] font-semibold hover:bg-[#EAE0D0]">รีเซ็ต 0°</button>
+                <button onclick="nudgeSelectedStickerRotation(15)" class="neo-btn bg-[#FAF6F0] py-1 text-[11px] font-semibold hover:bg-[#EAE0D0]">↻ +15°</button>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2.5 pt-0.5">
+              <span class="text-xs font-semibold whitespace-nowrap">ขนาด</span>
+              <input type="range" id="stickerSizeSlider" min="36" max="180" value="76" oninput="updateSelectedStickerSize(this.value)" class="w-full accent-[#1A1A1A] cursor-pointer" />
+              <span id="stickerSizeVal" class="text-xs font-mono font-bold w-10 text-right">76</span>
+            </div>
           </div>
         </div>
 
@@ -560,7 +584,7 @@
       // Interactive Stickers
       stickers: [], // { emoji, x, y, size } in canvas coordinates
       selectedStickerIdx: -1,
-      draggingIdx: -1,
+      interactionMode: null,
       dragOffsetX: 0,
       dragOffsetY: 0,
       defaultStickerSize: 76,
@@ -1208,17 +1232,89 @@
       });
     }
 
+    function normalizeAngle(deg) {
+      let a = Math.round(deg) % 360;
+      if (a > 180) a -= 360;
+      if (a < -180) a += 360;
+      return a;
+    }
+
+    // สเกลปุ่มให้ขนาดบนหน้าจอคงที่ ไม่ว่า canvas จะถูกย่อแค่ไหน
+    function getUiScale() {
+      const canvas = document.getElementById('stripCanvas');
+      const rect = canvas.getBoundingClientRect();
+      return rect.width ? Math.max(1, canvas.width / rect.width) : 1;
+    }
+
+    function getHandleMetrics() {
+      const k = getUiScale();
+      return { k, r: 16 * k, hit: 24 * k, stem: 40 * k };
+    }
+
+    // ครึ่งหนึ่งของกรอบเลือก (มีขนาดขั้นต่ำ กันปุ่มซ้อนกัน)
+    function getHalf(st, k) {
+      return Math.max(st.size * 0.62, 26 * k);
+    }
+
+    function clampSticker(st) {
+      const canvas = document.getElementById('stripCanvas');
+      st.x = Math.min(canvas.width, Math.max(0, st.x));
+      st.y = Math.min(canvas.height, Math.max(0, st.y));
+    }
+
     function addSticker(emoji) {
       const canvas = document.getElementById('stripCanvas');
       const x = canvas.width * (0.25 + Math.random() * 0.5);
       const y = canvas.height * (0.25 + Math.random() * 0.5);
-      state.stickers.push({
-        emoji,
-        x,
-        y,
-        size: state.defaultStickerSize,
-      });
+      state.stickers.push({ emoji, x, y, size: state.defaultStickerSize, rotation: 0 });
       state.selectedStickerIdx = state.stickers.length - 1;
+      updateSelectedStickerControls();
+      renderCanvas();
+    }
+
+    function updateSelectedStickerControls() {
+      const panel = document.getElementById('selectedStickerControls');
+      const st = state.stickers[state.selectedStickerIdx];
+      if (st) {
+        panel.classList.remove('hidden');
+        document.getElementById('stickerRotateSlider').value = st.rotation;
+        document.getElementById('stickerRotateVal').textContent = `${st.rotation}°`;
+        document.getElementById('stickerSizeSlider').value = st.size;
+        document.getElementById('stickerSizeVal').textContent = st.size;
+      } else {
+        panel.classList.add('hidden');
+      }
+    }
+
+    function setSelectedStickerRotation(val) {
+      const st = state.stickers[state.selectedStickerIdx];
+      if (!st) return;
+      st.rotation = normalizeAngle(parseFloat(val));
+      updateSelectedStickerControls();
+      renderCanvas();
+    }
+
+    function nudgeSelectedStickerRotation(delta) {
+      const st = state.stickers[state.selectedStickerIdx];
+      if (st) setSelectedStickerRotation((st.rotation || 0) + delta);
+    }
+
+    function duplicateSelectedSticker() {
+      const src = state.stickers[state.selectedStickerIdx];
+      if (!src) return;
+      const copy = { emoji: src.emoji, x: src.x + 28, y: src.y + 28, size: src.size, rotation: src.rotation };
+      clampSticker(copy);
+      state.stickers.push(copy);
+      state.selectedStickerIdx = state.stickers.length - 1;
+      updateSelectedStickerControls();
+      renderCanvas();
+    }
+
+    function deleteSelectedSticker() {
+      if (!state.stickers[state.selectedStickerIdx]) return;
+      state.stickers.splice(state.selectedStickerIdx, 1);
+      state.selectedStickerIdx = -1;
+      updateSelectedStickerControls();
       renderCanvas();
     }
 
@@ -1226,25 +1322,28 @@
       const size = parseInt(val, 10);
       state.defaultStickerSize = size;
       document.getElementById('stickerSizeVal').textContent = size;
-      if (state.selectedStickerIdx >= 0 && state.stickers[state.selectedStickerIdx]) {
-        state.stickers[state.selectedStickerIdx].size = size;
+      const st = state.stickers[state.selectedStickerIdx];
+      if (st) {
+        st.size = size;
         renderCanvas();
       }
     }
 
     function undoSticker() {
-      if (state.stickers.length > 0) {
-        state.stickers.pop();
-        state.selectedStickerIdx = state.stickers.length - 1;
-        renderCanvas();
-      }
+      if (!state.stickers.length) return;
+      state.stickers.pop();
+      state.selectedStickerIdx = state.stickers.length - 1;
+      updateSelectedStickerControls();
+      renderCanvas();
     }
 
     function clearStickers() {
       state.stickers = [];
       state.selectedStickerIdx = -1;
+      updateSelectedStickerControls();
       renderCanvas();
     }
+    
 
     // ==========================================
     // 9. HIGH-RES CANVAS COMPOSITOR
@@ -1367,6 +1466,13 @@
       }
 
       if (canvas.width !== cw || canvas.height !== ch) {
+        const oldW = canvas.width, oldH = canvas.height;
+        if (oldW && oldH) {
+          state.stickers.forEach((st) => {
+            st.x *= cw / oldW;
+            st.y *= ch / oldH;
+          });
+        }
         canvas.width = cw;
         canvas.height = ch;
       }
@@ -1464,24 +1570,70 @@
 
       // 5. Interactive Stickers
       state.stickers.forEach((st, idx) => {
+        const rad = ((st.rotation || 0) * Math.PI) / 180;
+        const { k, r, stem } = getHandleMetrics();
+        const half = getHalf(st, k);
+
         ctx.save();
+        ctx.translate(st.x, st.y);
+        ctx.rotate(rad);
+
         ctx.font = `${st.size}px sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(st.emoji, st.x, st.y);
+        ctx.fillText(st.emoji, 0, 0);
 
-        // Selection ring (hidden during export)
+        // กรอบและปุ่ม (ซ่อนตอนเซฟ PNG)
         if (!forExport && idx === state.selectedStickerIdx) {
           ctx.strokeStyle = '#1A1A1A';
-          ctx.lineWidth = 3;
-          ctx.setLineDash([8, 6]);
+          ctx.lineWidth = 2.5 * k;
+          ctx.setLineDash([8 * k, 6 * k]);
+          ctx.strokeRect(-half, -half, half * 2, half * 2);
+          ctx.setLineDash([]);
+
           ctx.beginPath();
-          ctx.arc(st.x, st.y, st.size * 0.65, 0, Math.PI * 2);
+          ctx.moveTo(0, -half);
+          ctx.lineTo(0, -half - stem);
           ctx.stroke();
+
+          const drawHandle = (hx, hy, bg, label, textColor = '#1A1A1A') => {
+            ctx.beginPath();
+            ctx.arc(hx, hy, r, 0, Math.PI * 2);
+            ctx.fillStyle = bg;
+            ctx.fill();
+            ctx.lineWidth = 2.5 * k;
+            ctx.strokeStyle = '#1A1A1A';
+            ctx.stroke();
+            ctx.fillStyle = textColor;
+            ctx.font = `bold ${Math.round(r * 1.1)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, hx, hy + k);
+          };
+
+          drawHandle(0, -half - stem, '#FAF6F0', '↻');          // หมุน
+          drawHandle(half, -half, '#F9D1DF', '×', '#7A3B52');    // ลบ
+          drawHandle(half, half, '#FAF6F0', '↘');                // ย่อขยาย
+
+          if (state.interactionMode === 'rotate') {
+            ctx.save();
+            ctx.translate(0, -half - stem - r * 2.2);
+            ctx.rotate(-rad); // ให้ป้ายตั้งตรงเสมอ
+            const badgeText = `${st.rotation || 0}°`;
+            ctx.font = `bold ${Math.round(r * 1.1)}px "Space Grotesk", sans-serif`;
+            const tw = ctx.measureText(badgeText).width + 24 * k;
+            drawRoundedRect(ctx, -tw / 2, -r, tw, r * 2, 10 * k);
+            ctx.fillStyle = '#1A1A1A';
+            ctx.fill();
+            ctx.fillStyle = '#FAF6F0';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(badgeText, 0, k);
+            ctx.restore();
+          }
         }
         ctx.restore();
       });
-    }
 
     // ==========================================
     // 10. CANVAS POINTER/TOUCH DRAG FOR STICKERS
@@ -1489,50 +1641,119 @@
     function getCanvasCoords(evt) {
       const canvas = document.getElementById('stripCanvas');
       const rect = canvas.getBoundingClientRect();
-      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
-      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
       return {
-        x: ((clientX - rect.left) / rect.width) * canvas.width,
-        y: ((clientY - rect.top) / rect.height) * canvas.height,
+        x: ((evt.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((evt.clientY - rect.top) / rect.height) * canvas.height,
+      };
+    }
+
+    // แปลงพิกัดเมาส์/นิ้ว เข้าระบบพิกัดของสติ๊กเกอร์ที่หมุนอยู่
+    function toStickerLocal(px, py, st) {
+      const rad = -(((st.rotation || 0) * Math.PI) / 180);
+      const dx = px - st.x;
+      const dy = py - st.y;
+      return {
+        lx: dx * Math.cos(rad) - dy * Math.sin(rad),
+        ly: dx * Math.sin(rad) + dy * Math.cos(rad),
       };
     }
 
     function onCanvasPointerDown(evt) {
+      if (evt.pointerType === 'mouse' && evt.button !== 0) return; // เฉพาะคลิกซ้าย
       if (!state.stickers.length) return;
+      const canvas = document.getElementById('stripCanvas');
       const { x, y } = getCanvasCoords(evt);
+      const { k, hit, stem } = getHandleMetrics();
 
-      // Hit test from top sticker down
-      for (let i = state.stickers.length - 1; i >= 0; i--) {
-        const st = state.stickers[i];
-        const dist = Math.hypot(x - st.x, y - st.y);
-        if (dist <= st.size * 0.75) {
-          state.draggingIdx = i;
-          state.selectedStickerIdx = i;
-          state.dragOffsetX = x - st.x;
-          state.dragOffsetY = y - st.y;
-          document.getElementById('stickerSizeSlider').value = st.size;
-          document.getElementById('stickerSizeVal').textContent = st.size;
+      // 1) ตรวจปุ่มของสติ๊กเกอร์ที่เลือกอยู่ก่อน
+      const sel = state.stickers[state.selectedStickerIdx];
+      if (sel) {
+        const half = getHalf(sel, k);
+        const { lx, ly } = toStickerLocal(x, y, sel);
+
+        if (Math.hypot(lx, ly + half + stem) <= hit) {            // หมุน
+          state.interactionMode = 'rotate';
+          state.rotStartAngle = Math.atan2(y - sel.y, x - sel.x);
+          state.rotStartDeg = sel.rotation || 0;
+          canvas.setPointerCapture(evt.pointerId);
+          evt.preventDefault();
           renderCanvas();
-          if (evt.cancelable) evt.preventDefault();
+          return;
+        }
+        if (Math.hypot(lx - half, ly + half) <= hit) {            // ลบ
+          deleteSelectedSticker();
+          return;
+        }
+        if (Math.hypot(lx - half, ly - half) <= hit) {            // ย่อขยาย
+          state.interactionMode = 'resize';
+          state.resizeStartDist = Math.max(1, Math.hypot(x - sel.x, y - sel.y));
+          state.resizeStartSize = sel.size;
+          canvas.setPointerCapture(evt.pointerId);
+          evt.preventDefault();
           return;
         }
       }
+
+      // 2) ตรวจตัวสติ๊กเกอร์ จากชั้นบนสุดลงมา
+      for (let i = state.stickers.length - 1; i >= 0; i--) {
+        const st = state.stickers[i];
+        const half = getHalf(st, k);
+        const { lx, ly } = toStickerLocal(x, y, st);
+        if (Math.abs(lx) <= half && Math.abs(ly) <= half) {
+          state.selectedStickerIdx = i;
+          state.interactionMode = 'move';
+          state.dragOffsetX = x - st.x;
+          state.dragOffsetY = y - st.y;
+          canvas.setPointerCapture(evt.pointerId);
+          evt.preventDefault();
+          updateSelectedStickerControls();
+          renderCanvas();
+          return;
+        }
+      }
+
+      // 3) แตะที่ว่าง = ยกเลิกการเลือก
       state.selectedStickerIdx = -1;
+      state.interactionMode = null;
+      updateSelectedStickerControls();
       renderCanvas();
     }
 
     function onCanvasPointerMove(evt) {
-      if (state.draggingIdx === -1) return;
-      if (evt.cancelable) evt.preventDefault();
+      if (!state.interactionMode) return;
+      const st = state.stickers[state.selectedStickerIdx];
+      if (!st) return;
       const { x, y } = getCanvasCoords(evt);
-      const st = state.stickers[state.draggingIdx];
-      st.x = x - state.dragOffsetX;
-      st.y = y - state.dragOffsetY;
+
+      if (state.interactionMode === 'move') {
+        st.x = x - state.dragOffsetX;
+        st.y = y - state.dragOffsetY;
+        clampSticker(st);
+      } else if (state.interactionMode === 'rotate') {
+        const a = Math.atan2(y - st.y, x - st.x);
+        let deg = state.rotStartDeg + ((a - state.rotStartAngle) * 180) / Math.PI;
+        const snapped = Math.round(deg / 15) * 15;      // เด้งเข้าหามุม 15°
+        if (Math.abs(deg - snapped) < 4) deg = snapped;
+        st.rotation = normalizeAngle(deg);
+        updateSelectedStickerControls();
+      } else if (state.interactionMode === 'resize') {
+        const dist = Math.hypot(x - st.x, y - st.y);
+        const newSize = Math.round(state.resizeStartSize * (dist / state.resizeStartDist));
+        st.size = Math.max(36, Math.min(180, newSize));
+        state.defaultStickerSize = st.size;
+        updateSelectedStickerControls();
+      }
       renderCanvas();
     }
 
-    function onCanvasPointerUp() {
-      state.draggingIdx = -1;
+    function onCanvasPointerUp(evt) {
+      if (!state.interactionMode) return;
+      const canvas = document.getElementById('stripCanvas');
+      if (canvas.hasPointerCapture && canvas.hasPointerCapture(evt.pointerId)) {
+        canvas.releasePointerCapture(evt.pointerId);
+      }
+      state.interactionMode = null;
+      renderCanvas();
     }
 
     // ==========================================
@@ -1589,13 +1810,21 @@
 
       // Bind canvas drag events
       const canvas = document.getElementById('stripCanvas');
-      canvas.addEventListener('mousedown', onCanvasPointerDown);
-      window.addEventListener('mousemove', onCanvasPointerMove);
-      window.addEventListener('mouseup', onCanvasPointerUp);
+      canvas.addEventListener('pointerdown', onCanvasPointerDown);
+      canvas.addEventListener('pointermove', onCanvasPointerMove);
+      canvas.addEventListener('pointerup', onCanvasPointerUp);
+      canvas.addEventListener('pointercancel', onCanvasPointerUp);
 
-      canvas.addEventListener('touchstart', onCanvasPointerDown, { passive: false });
-      window.addEventListener('touchmove', onCanvasPointerMove, { passive: false });
-      window.addEventListener('touchend', onCanvasPointerUp);
+      // กด Delete / Backspace เพื่อลบสติ๊กเกอร์ที่เลือก (บนคอมพิวเตอร์)
+      window.addEventListener('keydown', (e) => {
+        if (state.mode !== 'edit') return;
+        const tag = (e.target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea') return;
+        if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedStickerIdx >= 0) {
+          e.preventDefault();
+          deleteSelectedSticker();
+        }
+      });
     });
   </script>
 </body>
