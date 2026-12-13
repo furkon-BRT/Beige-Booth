@@ -644,9 +644,10 @@
         toast.classList.remove('opacity-100', 'translate-y-0');
       }, 2600);
     }
-
+    
+    const PUBLIC_URL = ' https://furkon-brt.github.io/Beige-Booth/';
     async function shareAppLink() {
-      const url = window.location.href;
+      const url = PUBLIC_URL;
       if (navigator.share) {
         try {
           await navigator.share({
