@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BEIGE BOOTH — โฟโต้บูธออนไลน์</title>
+
+  <!-- Google Fonts: Prompt (Thai UI), Space Grotesk (Modern), Playfair Display (Serif) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Prompt:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            beigeBg: '#F3ECE1',
+            beigeCard: '#FAF6F0',
+            inkBlack: '#1A1A1A',
+            pinkCream: '#F9D1DF',
+          },
+          fontFamily: {
+            sans: ['Prompt', 'sans-serif'],
+            display: ['Space Grotesk', 'Prompt', 'sans-serif'],
+            serif: ['Playfair Display', 'Prompt', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Base Neo-Brutalist Boutique Styling */
+    :root {
+      --bg-main: #F3ECE1;
+      --bg-card: #FAF6F0;
+      --border-ink: #1A1A1A;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--border-ink);
+      font-family: 'Prompt', sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .neo-card {
+      background-color: var(--bg-card);
+      border: 2px solid var(--border-ink);
+      box-shadow: 4px 4px 0px var(--border-ink);
+      border-radius: 16px;
+    }
+
+    .neo-btn {
+      border: 2px solid var(--border-ink);
+      box-shadow: 3px 3px 0px var(--border-ink);
+      border-radius: 12px;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .neo-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0px var(--border-ink);
+    }
+
+    .neo-btn-active {
+      background-color: #1A1A1A !important;
+      color: #FAF6F0 !important;
+    }
+
+    .neo-pill {
+      border: 2px solid var(--border-ink);
+      border-radius: 9999px;
+      transition: all 0.15s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .neo-pill:active {
+      transform: scale(0.96);
+    }
+
+    .neo-input {
+      background-color: #FFFFFF;
+      border: 2px solid var(--border-ink);
+      border-radius: 12px;
+      outline: none;
+    }
+
+    .neo-input:focus {
+      box-shadow: 3px 3px 0px var(--border-ink);
+    }
+
+    /* Camera Flash Animation */
+    @keyframes cameraFlash {
+      0% { opacity: 0.95; }
+      100% { opacity: 0; }
+    }
+    .flash-active {
+      animation: cameraFlash 0.35s ease-out forwards;
+    }
+
+    /* Countdown Pop Animation */
+    @keyframes countPop {
+      0% { transform: scale(0.5); opacity: 0; }
+      40% { transform: scale(1.15); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .count-pop {
+      animation: countPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Custom Scrollbar for horizontal trays */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Canvas interactive cursor */
+    #stripCanvas {
+      touch-action: none;
+      max-width: 100%;
+      height: auto;
+      border: 2px solid #1A1A1A;
+      box-shadow: 6px 6px 0px #1A1A1A;
+      border-radius: 8px;
+      background: #FFFFFF;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-4">
+    <div class="bg-[#1A1A1A] text-[#FAF6F0] px-5 py-3 rounded-full border-2 border-[#1A1A1A] shadow-lg text-sm font-medium flex items-center gap-2 whitespace-nowrap">
+      <span id="toastIcon">✨</span>
+      <span id="toastText">คัดลอกลิงก์แล้ว</span>
+    </div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 bg-[#F3ECE1]/95 backdrop-blur-sm border-b-2 border-[#1A1A1A]">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-[#1A1A1A] text-[#FAF6F0] flex items-center justify-center font-display font-bold text-lg shadow-[2px_2px_0px_#F9D1DF]">
+          B
+        </div>
+        <div>
+          <h1 class="font-display font-bold text-lg sm:text-xl leading-none tracking-tight">BEIGE BOOTH</h1>
+          <p class="text-[11px] text-[#5C5346] font-medium mt-0.5">โฟโต้บูธออนไลน์ • ถ่าย & ตกแต่ง</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher (Desktop/Tablet) -->
+      <div class="hidden sm:flex items-center bg-[#EAE0D0] p-1 rounded-xl border-2 border-[#1A1A1A]">
+        <button id="navCaptureBtn" onclick="switchMode('capture')" class="px-4 py-1.5 rounded-lg text-sm font-semibold transition-all bg-[#1A1A1A] text-[#FAF6F0]">
+          1. ถ่ายภาพ
+        </button>
+        <button id="navEditBtn" onclick="switchMode('edit')" class="px-4 py-1.5 rounded-lg text-sm font-semibold transition-all text-[#1A1A1A] hover:bg-[#FAF6F0]/60">
+          2. ตกแต่งกรอบ
+        </button>
+      </div>
+
+      <!-- Right Actions: Sound & Share Link -->
+      <div class="flex items-center gap-2">
+        <button id="soundToggleBtn" onclick="toggleSound()" title="เปิด/ปิดเสียงชัตเตอร์" class="neo-btn bg-[#FAF6F0] px-3 py-2 text-sm font-medium flex items-center gap-1.5">
+          <span id="soundIcon">🔊</span>
+          <span class="hidden md:inline text-xs">เสียง</span>
+        </button>
+        <button onclick="shareAppLink()" class="neo-btn bg-[#F9D1DF] text-[#1A1A1A] px-3.5 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+          <span>🔗</span>
+          <span>แชร์ลิงก์</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Mode Switcher -->
+    <div class="sm:hidden px-4 pb-2.5 flex gap-2">
+      <button id="mobCaptureBtn" onclick="switchMode('capture')" class="flex-1 py-1.5 rounded-xl border-2 border-[#1A1A1A] text-xs font-semibold bg-[#1A1A1A] text-[#FAF6F0]">
+        1. สตูดิโอถ่ายภาพ
+      </button>
+      <button id="mobEditBtn" onclick="switchMode('edit')" class="flex-1 py-1.5 rounded-xl border-2 border-[#1A1A1A] text-xs font-semibold bg-[#FAF6F0] text-[#1A1A1A]">
+        2. ตกแต่ง & บันทึก
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 sm:py-7">
+
+    <!-- ========================================================= -->
+    <!-- SECTION 1: CAPTURE STUDIO                                 -->
+    <!-- ========================================================= -->
+    <section id="captureSection" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: Live Camera Viewfinder -->
+      <div class="lg:col-span-7 flex flex-col gap-4">
+        <div class="neo-card p-3 sm:p-4">
+          <!-- Camera Header Bar -->
+          <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span id="camStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-[#1A1A1A]"></span>
+              <span id="camStatusText" class="text-xs font-semibold">กำลังเชื่อมต่อกล้อง...</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="toggleMirror()" id="mirrorBtn" class="neo-pill bg-[#FAF6F0] px-3 py-1 text-xs font-medium flex items-center gap-1 hover:bg-[#EAE0D0]">
+                <span>🪞</span> กลับด้านภาพ
+              </button>
+              <button onclick="switchCameraFacing()" id="flipCamBtn" class="neo-pill bg-[#FAF6F0] px-3 py-1 text-xs font-medium flex items-center gap-1 hover:bg-[#EAE0D0]">
+                <span>🔄</span> สลับกล้อง
+              </button>
+            </div>
+          </div>
+
+          <!-- Video Frame -->
+          <div class="relative w-full aspect-[4/3] bg-[#1A1A1A] rounded-xl overflow-hidden border-2 border-[#1A1A1A] flex items-center justify-center">
+            <video id="webcamVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+
+            <!-- Fallback UI when camera unavailable -->
+            <div id="cameraFallback" class="hidden absolute inset-0 bg-[#262320] text-[#FAF6F0] flex flex-col items-center justify-center p-6 text-center gap-3">
+              <div class="text-4xl">📷</div>
+              <p class="font-semibold text-base">ไม่สามารถเปิดกล้องได้ในขณะนี้</p>
+              <p class="text-xs text-[#D6CEC2] max-w-xs">คุณสามารถอนุญาตสิทธิ์กล้องในเบราว์เซอร์ หรือกดปุ่มด้านล่างเพื่ออัปโหลดรูปจากเครื่องมาทำสตริปได้เลย</p>
+              <button onclick="triggerUpload()" class="neo-btn bg-[#F9D1DF] text-[#1A1A1A] px-4 py-2 text-sm font-semibold mt-1">
+                📁 อัปโหลดรูปจากเครื่อง
+              </button>
+            </div>
+
+            <!-- Countdown Overlay -->
+            <div id="countdownOverlay" class="hidden absolute inset-0 bg-black/25 flex items-center justify-center pointer-events-none z-20">
+              <span id="countdownNumber" class="font-display font-bold text-8xl sm:text-9xl text-white drop-shadow-[0_6px_0_#1A1A1A]">3</span>
+            </div>
+
+            <!-- White Flash Overlay -->
+            <div id="flashOverlay" class="pointer-events-none absolute inset-0 bg-white opacity-0 z-30"></div>
+
+            <!-- Shot Progress Badge -->
+            <div class="absolute top-3 left-3 z-10 bg-[#FAF6F0]/90 border-2 border-[#1A1A1A] px-3 py-1 rounded-full text-xs font-bold flex items-center gap-2">
+              <span id="shotProgressText">0 / 4 รูป</span>
+              <div id="shotDots" class="flex items-center gap-1"></div>
+            </div>
+          </div>
+
+          <!-- Primary Capture Controls -->
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <button onclick="triggerUpload()" class="neo-btn bg-[#FAF6F0] px-3.5 py-2.5 text-xs sm:text-sm font-semibold flex items-center gap-1.5 hover:bg-[#EAE0D0]">
+                <span>📁</span> อัปโหลดรูป
+              </button>
+              <input type="file" id="photoUploadInput" accept="image/*" multiple class="hidden" onchange="handlePhotoUpload(event)" />
+            </div>
+
+            <!-- Big Shutter Button -->
+            <button id="shutterBtn" onclick="startCaptureSequence()" class="neo-btn bg-[#1A1A1A] text-[#FAF6F0] px-7 py-3 text-sm sm:text-base font-bold flex items-center gap-2 hover:bg-[#333333]">
+              <span class="w-3.5 h-3.5 rounded-full bg-[#F9D1DF] border border-white inline-block"></span>
+              <span id="shutterBtnText">เริ่มถ่ายภาพ</span>
+            </button>
+
+            <button id="goToEditBtn" onclick="switchMode('edit')" class="neo-btn bg-[#F9D1DF] text-[#1A1A1A] px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center gap-1.5 disabled:opacity-40">
+              <span>ตกแต่งกรอบ</span> <span>→</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Thumbnail Tray -->
+        <div class="neo-card p-3 sm:p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-sm font-bold flex items-center gap-1.5">
+              <span>🎞️</span> รูปที่ถ่ายแล้ว <span class="text-xs font-normal text-[#6B6256]">(คลิกที่รูปเพื่อถ่ายซ่อมเฉพาะช่อง)</span>
+            </h3>
+            <button onclick="resetAllPhotos()" class="text-xs font-semibold text-[#8A3B3B] hover:underline">
+              ล้างรูปทั้งหมด
+            </button>
+          </div>
+          <div id="thumbnailTray" class="grid grid-cols-4 gap-2.5">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Camera Settings -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- Output Layout Selector -->
+        <div class="neo-card p-4">
+          <h2 class="text-sm font-bold mb-3 flex items-center gap-2">
+            <span>📐</span> เลือกรูปแบบผลลัพธ์ (Layout)
+          </h2>
+          <div id="captureLayoutGrid" class="grid grid-cols-2 gap-2.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Countdown Timer -->
+        <div class="neo-card p-4">
+          <h2 class="text-sm font-bold mb-3 flex items-center gap-2">
+            <span>⏱️</span> ตั้งเวลาถอยหลัง (Timer)
+          </h2>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="setTimer(3)" data-timer="3" class="timer-btn neo-btn py-2 text-xs sm:text-sm font-semibold bg-[#1A1A1A] text-[#FAF6F0]">
+              3 วินาที
+            </button>
+            <button onclick="setTimer(5)" data-timer="5" class="timer-btn neo-btn py-2 text-xs sm:text-sm font-semibold bg-[#FAF6F0]">
+              5 วินาที
+            </button>
+            <button onclick="setTimer(0)" data-timer="0" class="timer-btn neo-btn py-2 text-xs sm:text-sm font-semibold bg-[#FAF6F0]">
+              ถ่ายทีละรูป
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Filter Selector -->
+        <div class="neo-card p-4">
+          <h2 class="text-sm font-bold mb-3 flex items-center gap-2">
+            <span>✨</span> ฟิลเตอร์สี (Live Filter)
+          </h2>
+          <div id="liveFilterGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- SECTION 2: CUSTOMIZATION & DECORATION STUDIO              -->
+    <!-- ========================================================= -->
+    <section id="editSection" class="hidden grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: High-Res Interactive Canvas Preview -->
+      <div class="lg:col-span-6 flex flex-col items-center gap-4 lg:sticky lg:top-24">
+        <div class="w-full neo-card p-4 sm:p-6 flex flex-col items-center">
+          <div class="w-full flex items-center justify-between mb-3">
+            <span class="text-xs font-bold uppercase tracking-wider text-[#5C5346]">พรีวิวผลลัพธ์ (ลากสติ๊กเกอร์ได้)</span>
+            <button onclick="switchMode('capture')" class="text-xs font-semibold underline hover:text-[#7A3B52]">
+              ← กลับไปถ่ายใหม่
+            </button>
+          </div>
+
+          <!-- Canvas Wrapper -->
+          <div class="w-full flex justify-center items-center py-2">
+            <canvas id="stripCanvas"></canvas>
+          </div>
+
+          <!-- Export & Share Buttons -->
+          <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+            <button onclick="downloadFinalImage()" class="neo-btn bg-[#1A1A1A] text-[#FAF6F0] py-3 px-4 text-sm font-bold flex items-center justify-center gap-2">
+              <span>⬇️</span> บันทึกรูปภาพ (PNG)
+            </button>
+            <button onclick="shareFinalImage()" class="neo-btn bg-[#F9D1DF] text-[#1A1A1A] py-3 px-4 text-sm font-bold flex items-center justify-center gap-2">
+              <span>📤</span> แชร์รูปภาพ
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Customization Controls -->
+      <div class="lg:col-span-6 flex flex-col gap-4">
+
+        <!-- 1. 5 Theme Color Pairs + Swap -->
+        <div class="neo-card p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold flex items-center gap-1.5">
+              <span>🎨</span> คู่สีธีมกรอบ (5 คู่สี)
+            </h2>
+            <button onclick="toggleSwapColors()" id="swapColorBtn" class="neo-pill bg-[#FAF6F0] px-3 py-1 text-xs font-semibold hover:bg-[#EAE0D0] flex items-center gap-1">
+              <span>⇄</span> สลับคู่สี
+            </button>
+          </div>
+          <div id="colorThemeGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- 2. Layout & Frame Pattern -->
+        <div class="neo-card p-4 space-y-4">
+          <div>
+            <h2 class="text-sm font-bold mb-2.5 flex items-center gap-1.5">
+              <span>📐</span> เปลี่ยนรูปแบบผลลัพธ์
+            </h2>
+            <div id="editLayoutGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="border-t-2 border-[#EAE0D0] pt-3">
+            <h2 class="text-sm font-bold mb-2.5 flex items-center gap-1.5">
+              <span>🏁</span> ลายพื้นหลังกรอบ
+            </h2>
+            <div id="patternGrid" class="flex flex-wrap gap-2">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="border-t-2 border-[#EAE0D0] pt-3">
+            <h2 class="text-sm font-bold mb-2.5 flex items-center gap-1.5">
+              <span>🖼️</span> สไตล์กรอบและเอฟเฟกต์
+            </h2>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="toggleOption('rounded')" id="optRounded" class="neo-btn bg-[#FAF6F0] py-2 px-3 text-xs font-semibold flex items-center justify-between">
+                <span>มุมโค้งมน</span> <span class="status-badge">ปิด</span>
+              </button>
+              <button onclick="toggleOption('photoBorder')" id="optPhotoBorder" class="neo-btn bg-[#1A1A1A] text-[#FAF6F0] py-2 px-3 text-xs font-semibold flex items-center justify-between">
+                <span>เส้นกรอบดำ</span> <span class="status-badge">เปิด</span>
+              </button>
+              <button onclick="toggleOption('grain')" id="optGrain" class="neo-btn bg-[#FAF6F0] py-2 px-3 text-xs font-semibold flex items-center justify-between">
+                <span>เกรนฟิล์ม</span> <span class="status-badge">ปิด</span>
+              </button>
+              <button onclick="toggleOption('dateStamp')" id="optDateStamp" class="neo-btn bg-[#1A1A1A] text-[#FAF6F0] py-2 px-3 text-xs font-semibold flex items-center justify-between">
+                <span>ประทับวันที่</span> <span class="status-badge">เปิด</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Post-Capture Filter -->
+        <div class="neo-card p-4">
+          <h2 class="text-sm font-bold mb-2.5 flex items-center gap-1.5">
+            <span>🌈</span> เปลี่ยนฟิลเตอร์รูปภาพ
+          </h2>
+          <div id="editFilterGrid" class="flex flex-wrap gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- 4. Custom Caption & Font -->
+        <div class="neo-card p-4 space-y-3">
+          <h2 class="text-sm font-bold flex items-center gap-1.5">
+            <span>✍️</span> ข้อความใต้ภาพ (Caption)
+          </h2>
+          <input type="text" id="captionInput" value="BEIGE BOOTH ♥" maxlength="32" oninput="updateCaption(this.value)" placeholder="พิมพ์ข้อความที่ต้องการ..." class="neo-input w-full px-3.5 py-2.5 text-sm font-medium" />
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="setCaptionFont('modern')" data-font="modern" class="font-btn neo-btn py-1.5 text-xs font-semibold bg-[#1A1A1A] text-[#FAF6F0] font-display">
+              Modern
+            </button>
+            <button onclick="setCaptionFont('serif')" data-font="serif" class="font-btn neo-btn py-1.5 text-xs font-semibold bg-[#FAF6F0] font-serif">
+              Classic Serif
+            </button>
+            <button onclick="setCaptionFont('cute')" data-font="cute" class="font-btn neo-btn py-1.5 text-xs font-semibold bg-[#FAF6F0] font-sans">
+              Cute Rounded
+            </button>
+          </div>
+        </div>
+
+        <!-- 5. Interactive Stickers -->
+        <div class="neo-card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold flex items-center gap-1.5">
+              <span>🎀</span> สติ๊กเกอร์ตกแต่ง <span class="text-[11px] font-normal text-[#6B6256]">(กดเพื่อเพิ่ม แล้วลากบนภาพ)</span>
+            </h2>
+            <div class="flex items-center gap-1.5">
+              <button onclick="undoSticker()" class="neo-pill bg-[#FAF6F0] px-2.5 py-1 text-[11px] font-semibold hover:bg-[#EAE0D0]">
+                ↩ ย้อนกลับ
+              </button>
+              <button onclick="clearStickers()" class="neo-pill bg-[#FAF6F0] px-2.5 py-1 text-[11px] font-semibold text-[#8A3B3B] hover:bg-[#EAE0D0]">
+                ล้าง
+              </button>
+            </div>
+          </div>
+
+          <div id="stickerTray" class="grid grid-cols-7 gap-2">
+            <!-- Populated by JS -->
+          </div>
+
+          <div class="flex items-center gap-3 pt-1">
+            <span class="text-xs font-semibold whitespace-nowrap">ขนาดสติ๊กเกอร์</span>
+            <input type="range" id="stickerSizeSlider" min="36" max="140" value="76" oninput="updateSelectedStickerSize(this.value)" class="w-full accent-[#1A1A1A] cursor-pointer" />
+            <span id="stickerSizeVal" class="text-xs font-mono font-bold w-8 text-right">76</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t-2 border-[#1A1A1A] bg-[#FAF6F0] py-4 text-center text-xs text-[#5C5346]">
+    <p class="font-medium">BEIGE BOOTH — สร้างสรรค์ภาพโฟโต้บูธได้ทุกที่บนทุกอุปกรณ์ ผ่านเว็บเบราว์เซอร์</p>
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT APPLICATION LOGIC                              -->
+  <!-- ========================================================= -->
+  <script>
+    // ==========================================
+    // 1. CONFIGURATION & DATA
+    // ==========================================
+    const LAYOUTS = {
+      '1x4': { id: '1x4', name: '1×4 Classic', desc: '4 รูป แนวตั้งคลาสสิก', slots: 4, cols: 1, rows: 4 },
+      '1x3': { id: '1x3', name: '1×3 Mini', desc: '3 รูป แนวตั้งมินิ', slots: 3, cols: 1, rows: 3 },
+      '2x2': { id: '2x2', name: '2×2 Grid', desc: '4 รูป ตาราง 2×2', slots: 4, cols: 2, rows: 2 },
+      '1x1': { id: '1x1', name: '1×1 Polaroid', desc: '1 รูปเดี่ยวโพลาลอยด์', slots: 1, cols: 1, rows: 1 },
+    };
+
+    const FILTERS = [
+      { id: 'normal', name: 'ปกติ (Normal)', css: 'none' },
+      { id: 'vintage', name: 'ฟิล์มวินเทจ', css: 'sepia(0.35) contrast(1.08) brightness(1.03) saturate(1.15)' },
+      { id: 'softpink', name: 'ชมพูละมุน', css: 'brightness(1.06) contrast(0.95) saturate(1.12) hue-rotate(-10deg) sepia(0.12)' },
+      { id: 'bw', name: 'ขาวดำคลาสสิก', css: 'grayscale(1) contrast(1.22) brightness(1.02)' },
+      { id: 'cool', name: 'โทนเย็นฟิล์ม', css: 'contrast(1.06) brightness(1.02) saturate(0.92) hue-rotate(14deg)' },
+      { id: 'dreamy', name: 'ฟุ้งฝัน (Soft)', css: 'brightness(1.1) contrast(0.88) saturate(1.15)' },
+      { id: 'y2k', name: 'สีสด Y2K', css: 'contrast(1.18) saturate(1.45) brightness(1.04)' },
+    ];
+
+    // 5 Theme Color Pairs (including Pink Cream)
+    const COLOR_THEMES = [
+      { id: 'pink-cream', name: 'ชมพูครีม', primary: '#F9D1DF', secondary: '#FFF8E7', text: '#7A3B52', textAlt: '#7A3B52' },
+      { id: 'beige-noir', name: 'เบจ-ดำคลาสสิก', primary: '#EAE0D0', secondary: '#1A1A1A', text: '#1A1A1A', textAlt: '#FAF6F0' },
+      { id: 'matcha-cream', name: 'เขียวมัทฉะ-ครีม', primary: '#B8CBA8', secondary: '#FBF7EC', text: '#2E4232', textAlt: '#2E4232' },
+      { id: 'sky-butter', name: 'ฟ้าพาสเทล-เนย', primary: '#BAD8F5', secondary: '#FFF4B8', text: '#24436B', textAlt: '#24436B' },
+      { id: 'lavender-mint', name: 'ลาเวนเดอร์-มิ้นต์', primary: '#DFCBF7', secondary: '#DFF5EC', text: '#49356E', textAlt: '#2B5446' },
+    ];
+
+    const PATTERNS = [
+      { id: 'solid', name: 'สีเรียบ' },
+      { id: 'dots', name: 'ลายจุด' },
+      { id: 'checkered', name: 'ลายตาราง' },
+      { id: 'stripes', name: 'ลายทาง' },
+      { id: 'film', name: 'ขอบฟิล์ม' },
+    ];
+
+    const STICKERS_LIST = ['🎀', '✨', '💖', '⭐', '🧸', '🍒', '🦋', '🕶️', '👑', '🌷', '💌', '🐾', '🎵', '☁️'];
+
+    // ==========================================
+    // 2. APPLICATION STATE
+    // ==========================================
+    const state = {
+      mode: 'capture', // 'capture' | 'edit'
+      layout: '1x4',
+      timer: 3, // 3, 5, 0 (manual)
+      filter: 'normal',
+      mirrored: true,
+      facingMode: 'user',
+      soundEnabled: true,
+      isCapturing: false,
+      photos: [], // Array of HTMLImageElement or null
+
+      // Customization State
+      themeId: 'pink-cream',
+      swapColors: false,
+      pattern: 'solid',
+      rounded: false,
+      photoBorder: true,
+      grain: false,
+      dateStamp: true,
+      caption: 'BEIGE BOOTH ♥',
+      captionFont: 'modern',
+
+      // Interactive Stickers
+      stickers: [], // { emoji, x, y, size } in canvas coordinates
+      selectedStickerIdx: -1,
+      draggingIdx: -1,
+      dragOffsetX: 0,
+      dragOffsetY: 0,
+      defaultStickerSize: 76,
+    };
+
+    let mediaStream = null;
+    let audioCtx = null;
+
+    // ==========================================
+    // 3. WEB AUDIO API (SHUTTER & BEEP SOUNDS)
+    // ==========================================
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playBeep(freq = 880, duration = 0.09) {
+      if (!state.soundEnabled) return;
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playShutterSound() {
+      if (!state.soundEnabled) return;
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const bufferSize = audioCtx.sampleRate * 0.08;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+        noise.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start();
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('soundIcon').textContent = state.soundEnabled ? '🔊' : '🔇';
+      showToast(state.soundEnabled ? 'เปิดเสียงชัตเตอร์แล้ว' : 'ปิดเสียงชัตเตอร์แล้ว', state.soundEnabled ? '🔊' : '🔇');
+    }
+
+    // ==========================================
+    // 4. TOAST & SHARE LINK
+    // ==========================================
+    let toastTimer = null;
+    function showToast(message, icon = '✨') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = message;
+      document.getElementById('toastIcon').textContent = icon;
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-4');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2600);
+    }
+
+    async function shareAppLink() {
+      const url = window.location.href;
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: 'BEIGE BOOTH — โฟโต้บูธออนไลน์',
+            text: 'มาถ่ายรูปโฟโต้บูธออนไลน์กันเถอะ! มีกรอบสีชมพูครีมและสติ๊กเกอร์น่ารักๆ เพียบ',
+            url: url,
+          });
+          return;
+        } catch (err) {
+          // User cancelled or fallback to copy
+        }
+      }
+      // Fallback copy using execCommand for iframe compatibility
+      try {
+        const tempInput = document.createElement('input');
+        tempInput.value = url;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+        showToast('คัดลอกลิงก์แอปเรียบร้อยแล้ว!', '🔗');
+      } catch (e) {
+        showToast('ไม่สามารถคัดลอกลิงก์ได้', '⚠️');
+      }
+    }
+
+    // ==========================================
+    // 5. CAMERA MANAGEMENT
+    // ==========================================
+    async function startCamera() {
+      const video = document.getElementById('webcamVideo');
+      const fallback = document.getElementById('cameraFallback');
+      const statusDot = document.getElementById('camStatusDot');
+      const statusText = document.getElementById('camStatusText');
+
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        fallback.classList.remove('hidden');
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 border border-[#1A1A1A]';
+        statusText.textContent = 'โหมดอัปโหลดรูปภาพ';
+        return;
+      }
+
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: state.facingMode,
+            width: { ideal: 1280 },
+            height: { ideal: 960 },
+          },
+          audio: false,
+        });
+        video.srcObject = mediaStream;
+        fallback.classList.add('hidden');
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 border border-[#1A1A1A]';
+        statusText.textContent = 'กล้องพร้อมใช้งาน';
+        applyVideoTransform();
+      } catch (err) {
+        fallback.classList.remove('hidden');
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 border border-[#1A1A1A]';
+        statusText.textContent = 'ไม่พบกล้อง (ใช้อัปโหลดรูปได้)';
+      }
+    }
+
+    function applyVideoTransform() {
+      const video = document.getElementById('webcamVideo');
+      const filterObj = FILTERS.find(f => f.id === state.filter) || FILTERS[0];
+      video.style.transform = state.mirrored ? 'scaleX(-1)' : 'scaleX(1)';
+      video.style.filter = filterObj.css;
+    }
+
+    function toggleMirror() {
+      state.mirrored = !state.mirrored;
+      applyVideoTransform();
+      showToast(state.mirrored ? 'เปิดโหมดกลับด้านภาพ (กระจก)' : 'ปิดโหมดกลับด้านภาพ', '🪞');
+    }
+
+    function switchCameraFacing() {
+      state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
+      state.mirrored = state.facingMode === 'user';
+      startCamera();
+      showToast(state.facingMode === 'user' ? 'สลับเป็นกล้องหน้า' : 'สลับเป็นกล้องหลัง', '🔄');
+    }
+
+    // ==========================================
+    // 6. CAPTURE LOGIC & UPLOAD
+    // ==========================================
+    function triggerUpload() {
+      document.getElementById('photoUploadInput').click();
+    }
+
+    function handlePhotoUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      const maxSlots = LAYOUTS[state.layout].slots;
+
+      let loadedCount = 0;
+      files.forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            // Find first empty slot or append
+            let emptyIdx = state.photos.findIndex(p => !p);
+            if (emptyIdx === -1 && state.photos.length < maxSlots) {
+              state.photos.push(img);
+            } else if (emptyIdx !== -1 && emptyIdx < maxSlots) {
+              state.photos[emptyIdx] = img;
+            } else {
+              state.photos[loadedCount % maxSlots] = img;
+            }
+            loadedCount++;
+            renderThumbnails();
+            renderCanvas();
+            if (loadedCount === files.length) {
+              showToast(`อัปโหลดรูปภาพแล้ว ${loadedCount} รูป`, '📁');
+            }
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+      event.target.value = '';
+    }
+
+    function captureSingleFrame() {
+      const video = document.getElementById('webcamVideo');
+      if (!video || !video.videoWidth) return null;
+
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = video.videoWidth;
+      tempCanvas.height = video.videoHeight;
+      const ctx = tempCanvas.getContext('2d');
+
+      if (state.mirrored) {
+        ctx.translate(tempCanvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height);
+
+      const img = new Image();
+      img.src = tempCanvas.toDataURL('image/png');
+      return img;
+    }
+
+    function triggerFlash() {
+      const flash = document.getElementById('flashOverlay');
+      flash.classList.remove('flash-active');
+      void flash.offsetWidth; // trigger reflow
+      flash.classList.add('flash-active');
+    }
+
+    function runCountdown(seconds) {
+      return new Promise((resolve) => {
+        if (seconds <= 0) {
+          resolve();
+          return;
+        }
+        const overlay = document.getElementById('countdownOverlay');
+        const numEl = document.getElementById('countdownNumber');
+        overlay.classList.remove('hidden');
+
+        let current = seconds;
+        const tick = () => {
+          numEl.textContent = current;
+          numEl.classList.remove('count-pop');
+          void numEl.offsetWidth;
+          numEl.classList.add('count-pop');
+          playBeep(current === 1 ? 1100 : 750, 0.1);
+
+          if (current <= 1) {
+            setTimeout(() => {
+              overlay.classList.add('hidden');
+              resolve();
+            }, 900);
+          } else {
+            current--;
+            setTimeout(tick, 1000);
+          }
+        };
+        tick();
+      });
+    }
+
+    async function startCaptureSequence(retakeIndex = null) {
+      if (state.isCapturing) return;
+      const video = document.getElementById('webcamVideo');
+      if (!mediaStream || !video.videoWidth) {
+        showToast('กรุณาเปิดกล้องหรือกดอัปโหลดรูปภาพ', '📷');
+        return;
+      }
+
+      initAudio();
+      state.isCapturing = true;
+      const shutterBtn = document.getElementById('shutterBtn');
+      const shutterText = document.getElementById('shutterBtnText');
+      shutterBtn.disabled = true;
+
+      const maxSlots = LAYOUTS[state.layout].slots;
+
+      try {
+        if (retakeIndex !== null) {
+          // Retake specific slot
+          shutterText.textContent = `กำลังถ่ายช่องที่ ${retakeIndex + 1}...`;
+          await runCountdown(state.timer > 0 ? state.timer : 2);
+          playShutterSound();
+          triggerFlash();
+          const img = captureSingleFrame();
+          if (img) {
+            await new Promise(r => (img.onload = r));
+            state.photos[retakeIndex] = img;
+            renderThumbnails();
+            renderCanvas();
+          }
+        } else if (state.timer === 0) {
+          // Manual mode: take 1 photo into next empty slot
+          let nextIdx = state.photos.findIndex(p => !p);
+          if (nextIdx === -1) {
+            if (state.photos.length < maxSlots) nextIdx = state.photos.length;
+            else {
+              state.photos = [];
+              nextIdx = 0;
+            }
+          }
+          playShutterSound();
+          triggerFlash();
+          const img = captureSingleFrame();
+          if (img) {
+            await new Promise(r => (img.onload = r));
+            state.photos[nextIdx] = img;
+            renderThumbnails();
+            renderCanvas();
+          }
+        } else {
+          // Auto sequence for remaining empty slots (or fresh if full)
+          const filledCount = state.photos.filter(Boolean).length;
+          if (filledCount >= maxSlots) {
+            state.photos = [];
+            renderThumbnails();
+          }
+
+          for (let i = 0; i < maxSlots; i++) {
+            if (state.photos[i]) continue;
+            shutterText.textContent = `ถ่ายรูปที่ ${i + 1} / ${maxSlots}...`;
+            await runCountdown(state.timer);
+            playShutterSound();
+            triggerFlash();
+            const img = captureSingleFrame();
+            if (img) {
+              await new Promise(r => (img.onload = r));
+              state.photos[i] = img;
+              renderThumbnails();
+              renderCanvas();
+            }
+            if (i < maxSlots - 1) {
+              await new Promise(r => setTimeout(r, 600));
+            }
+          }
+        }
+      } finally {
+        state.isCapturing = false;
+        shutterBtn.disabled = false;
+        updateShutterButtonLabel();
+
+        const filled = state.photos.filter(Boolean).length;
+        if (filled >= maxSlots && retakeIndex === null) {
+          showToast('ถ่ายครบแล้ว! กำลังพาไปหน้าตกแต่งกรอบ ✨', '🎉');
+          setTimeout(() => switchMode('edit'), 700);
+        }
+      }
+    }
+
+    function resetAllPhotos() {
+      state.photos = [];
+      renderThumbnails();
+      renderCanvas();
+      updateShutterButtonLabel();
+      showToast('ล้างรูปภาพทั้งหมดแล้ว', '🗑️');
+    }
+
+    function updateShutterButtonLabel() {
+      const maxSlots = LAYOUTS[state.layout].slots;
+      const filled = state.photos.filter(Boolean).length;
+      const textEl = document.getElementById('shutterBtnText');
+      if (state.timer === 0) {
+        textEl.textContent = filled >= maxSlots ? 'ถ่ายชุดใหม่' : `ถ่ายรูปที่ ${filled + 1}`;
+      } else {
+        textEl.textContent = filled >= maxSlots ? 'ถ่ายชุดใหม่ทั้งหมด' : 'เริ่มถ่ายภาพ';
+      }
+    }
+
+    // ==========================================
+    // 7. UI RENDERERS (LAYOUTS, FILTERS, THEMES)
+    // ==========================================
+    function switchMode(mode) {
+      state.mode = mode;
+      const capSec = document.getElementById('captureSection');
+      const editSec = document.getElementById('editSection');
+
+      const navCap = document.getElementById('navCaptureBtn');
+      const navEdit = document.getElementById('navEditBtn');
+      const mobCap = document.getElementById('mobCaptureBtn');
+      const mobEdit = document.getElementById('mobEditBtn');
+
+      if (mode === 'capture') {
+        capSec.classList.remove('hidden');
+        capSec.classList.add('grid');
+        editSec.classList.add('hidden');
+        editSec.classList.remove('grid');
+
+        navCap.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold transition-all bg-[#1A1A1A] text-[#FAF6F0]';
+        navEdit.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold transition-all text-[#1A1A1A] hover:bg-[#FAF6F0]/60';
+        mobCap.className = 'flex-1 py-1.5 rounded-xl border-2 border-[#1A1A1A] text-xs font-semibold bg-[#1A1A1A] text-[#FAF6F0]';
+        mobEdit.className = 'flex-1 py-1.5 rounded-xl border-2 border-[#1A1A1A] text-xs font-semibold bg-[#FAF6F0] text-[#1A1A1A]';
+      } else {
+        capSec.classList.add('hidden');
+        capSec.classList.remove('grid');
+        editSec.classList.remove('hidden');
+        editSec.classList.add('grid');
+
+        navEdit.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold transition-all bg-[#1A1A1A] text-[#FAF6F0]';
+        navCap.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold transition-all text-[#1A1A1A] hover:bg-[#FAF6F0]/60';
+        mobEdit.className = 'flex-1 py-1.5 rounded-xl border-2 border-[#1A1A1A] text-xs font-semibold bg-[#1A1A1A] text-[#FAF6F0]';
+        mobCap.className = 'flex-1 py-1.5 rounded-xl border-2 border-[#1A1A1A] text-xs font-semibold bg-[#FAF6F0] text-[#1A1A1A]';
+
+        renderCanvas();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderThumbnails() {
+      const tray = document.getElementById('thumbnailTray');
+      const maxSlots = LAYOUTS[state.layout].slots;
+      const filled = state.photos.slice(0, maxSlots).filter(Boolean).length;
+
+      document.getElementById('shotProgressText').textContent = `${filled} / ${maxSlots} รูป`;
+      const dotsEl = document.getElementById('shotDots');
+      dotsEl.innerHTML = '';
+      for (let i = 0; i < maxSlots; i++) {
+        const dot = document.createElement('span');
+        dot.className = `w-2 h-2 rounded-full border border-[#1A1A1A] ${state.photos[i] ? 'bg-[#1A1A1A]' : 'bg-white'}`;
+        dotsEl.appendChild(dot);
+      }
+
+      tray.innerHTML = '';
+      tray.className = `grid gap-2.5 ${maxSlots === 1 ? 'grid-cols-1 max-w-[160px]' : maxSlots === 3 ? 'grid-cols-3' : 'grid-cols-4'}`;
+
+      for (let i = 0; i < maxSlots; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'relative aspect-[4/3] rounded-xl border-2 border-[#1A1A1A] bg-[#EAE0D0] overflow-hidden flex items-center justify-center cursor-pointer group';
+        slot.onclick = () => startCaptureSequence(i);
+
+        if (state.photos[i]) {
+          const img = document.createElement('img');
+          img.src = state.photos[i].src;
+          img.className = 'w-full h-full object-cover';
+          const filterObj = FILTERS.find(f => f.id === state.filter) || FILTERS[0];
+          img.style.filter = filterObj.css;
+          slot.appendChild(img);
+
+          const overlay = document.createElement('div');
+          overlay.className = 'absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-[11px] font-bold';
+          overlay.textContent = 'ถ่ายซ่อม';
+          slot.appendChild(overlay);
+        } else {
+          slot.innerHTML = `<span class="text-xs font-bold text-[#7A7062]">#${i + 1}</span>`;
+        }
+        tray.appendChild(slot);
+      }
+      updateShutterButtonLabel();
+    }
+
+    function renderLayoutButtons() {
+      const capGrid = document.getElementById('captureLayoutGrid');
+      const editGrid = document.getElementById('editLayoutGrid');
+      capGrid.innerHTML = '';
+      editGrid.innerHTML = '';
+
+      Object.values(LAYOUTS).forEach((lay) => {
+        const isActive = state.layout === lay.id;
+
+        // Capture layout card
+        const btn1 = document.createElement('button');
+        btn1.className = `neo-btn p-2.5 text-left flex flex-col gap-0.5 ${isActive ? 'bg-[#1A1A1A] text-[#FAF6F0]' : 'bg-[#FAF6F0] text-[#1A1A1A]'}`;
+        btn1.onclick = () => setLayout(lay.id);
+        btn1.innerHTML = `
+          <span class="text-xs sm:text-sm font-bold">${lay.name}</span>
+          <span class="text-[11px] ${isActive ? 'text-[#D6CEC2]' : 'text-[#6B6256]'}">${lay.desc}</span>
+        `;
+        capGrid.appendChild(btn1);
+
+        // Edit layout compact pill
+        const btn2 = document.createElement('button');
+        btn2.className = `neo-btn py-2 px-2 text-xs font-bold text-center ${isActive ? 'bg-[#1A1A1A] text-[#FAF6F0]' : 'bg-[#FAF6F0] text-[#1A1A1A]'}`;
+        btn2.onclick = () => setLayout(lay.id);
+        btn2.textContent = lay.name;
+        editGrid.appendChild(btn2);
+      });
+    }
+
+    function setLayout(layoutId) {
+      state.layout = layoutId;
+      renderLayoutButtons();
+      renderThumbnails();
+      renderCanvas();
+    }
+
+    function setTimer(sec) {
+      state.timer = sec;
+      document.querySelectorAll('.timer-btn').forEach(btn => {
+        const val = parseInt(btn.dataset.timer, 10);
+        if (val === sec) {
+          btn.classList.add('bg-[#1A1A1A]', 'text-[#FAF6F0]');
+          btn.classList.remove('bg-[#FAF6F0]');
+        } else {
+          btn.classList.remove('bg-[#1A1A1A]', 'text-[#FAF6F0]');
+          btn.classList.add('bg-[#FAF6F0]');
+        }
+      });
+      updateShutterButtonLabel();
+    }
+
+    function renderFilterButtons() {
+      const liveGrid = document.getElementById('liveFilterGrid');
+      const editGrid = document.getElementById('editFilterGrid');
+      liveGrid.innerHTML = '';
+      editGrid.innerHTML = '';
+
+      FILTERS.forEach((f) => {
+        const isActive = state.filter === f.id;
+        const btn1 = document.createElement('button');
+        btn1.className = `neo-btn py-2 px-3 text-xs font-semibold text-left ${isActive ? 'bg-[#1A1A1A] text-[#FAF6F0]' : 'bg-[#FAF6F0]'}`;
+        btn1.textContent = f.name;
+        btn1.onclick = () => setFilter(f.id);
+        liveGrid.appendChild(btn1);
+
+        const btn2 = document.createElement('button');
+        btn2.className = `neo-pill py-1.5 px-3 text-xs font-semibold ${isActive ? 'bg-[#1A1A1A] text-[#FAF6F0]' : 'bg-[#FAF6F0]'}`;
+        btn2.textContent = f.name;
+        btn2.onclick = () => setFilter(f.id);
+        editGrid.appendChild(btn2);
+      });
+    }
+
+    function setFilter(filterId) {
+      state.filter = filterId;
+      applyVideoTransform();
+      renderFilterButtons();
+      renderThumbnails();
+      renderCanvas();
+    }
+
+    function renderColorThemes() {
+      const grid = document.getElementById('colorThemeGrid');
+      grid.innerHTML = '';
+      COLOR_THEMES.forEach((t) => {
+        const isActive = state.themeId === t.id;
+        const c1 = state.swapColors ? t.secondary : t.primary;
+        const c2 = state.swapColors ? t.primary : t.secondary;
+
+        const btn = document.createElement('button');
+        btn.className = `neo-btn p-2.5 flex items-center justify-between gap-2 ${isActive ? 'bg-[#1A1A1A] text-[#FAF6F0]' : 'bg-[#FAF6F0] text-[#1A1A1A]'}`;
+        btn.onclick = () => {
+          state.themeId = t.id;
+          renderColorThemes();
+          renderCanvas();
+        };
+        btn.innerHTML = `
+          <span class="text-xs font-bold truncate">${t.name}</span>
+          <div class="flex items-center -space-x-1.5 shrink-0">
+            <span class="w-5 h-5 rounded-full border-2 border-[#1A1A1A]" style="background:${c1}"></span>
+            <span class="w-5 h-5 rounded-full border-2 border-[#1A1A1A]" style="background:${c2}"></span>
+          </div>
+        `;
+        grid.appendChild(btn);
+      });
+    }
+
+    function toggleSwapColors() {
+      state.swapColors = !state.swapColors;
+      renderColorThemes();
+      renderCanvas();
+    }
+
+    function renderPatterns() {
+      const grid = document.getElementById('patternGrid');
+      grid.innerHTML = '';
+      PATTERNS.forEach((p) => {
+        const isActive = state.pattern === p.id;
+        const btn = document.createElement('button');
+        btn.className = `neo-pill px-3.5 py-1.5 text-xs font-semibold ${isActive ? 'bg-[#1A1A1A] text-[#FAF6F0]' : 'bg-[#FAF6F0]'}`;
+        btn.textContent = p.name;
+        btn.onclick = () => {
+          state.pattern = p.id;
+          renderPatterns();
+          renderCanvas();
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    function toggleOption(key) {
+      state[key] = !state[key];
+      const map = {
+        rounded: 'optRounded',
+        photoBorder: 'optPhotoBorder',
+        grain: 'optGrain',
+        dateStamp: 'optDateStamp',
+      };
+      const btn = document.getElementById(map[key]);
+      const badge = btn.querySelector('.status-badge');
+      if (state[key]) {
+        btn.classList.add('bg-[#1A1A1A]', 'text-[#FAF6F0]');
+        btn.classList.remove('bg-[#FAF6F0]');
+        badge.textContent = 'เปิด';
+      } else {
+        btn.classList.remove('bg-[#1A1A1A]', 'text-[#FAF6F0]');
+        btn.classList.add('bg-[#FAF6F0]');
+        badge.textContent = 'ปิด';
+      }
+      renderCanvas();
+    }
+
+    function updateCaption(val) {
+      state.caption = val;
+      renderCanvas();
+    }
+
+    function setCaptionFont(fontKey) {
+      state.captionFont = fontKey;
+      document.querySelectorAll('.font-btn').forEach(btn => {
+        if (btn.dataset.font === fontKey) {
+          btn.classList.add('bg-[#1A1A1A]', 'text-[#FAF6F0]');
+          btn.classList.remove('bg-[#FAF6F0]');
+        } else {
+          btn.classList.remove('bg-[#1A1A1A]', 'text-[#FAF6F0]');
+          btn.classList.add('bg-[#FAF6F0]');
+        }
+      });
+      renderCanvas();
+    }
+
+    // ==========================================
+    // 8. STICKERS LOGIC
+    // ==========================================
+    function renderStickerTray() {
+      const tray = document.getElementById('stickerTray');
+      tray.innerHTML = '';
+      STICKERS_LIST.forEach((emoji) => {
+        const btn = document.createElement('button');
+        btn.className = 'neo-btn bg-[#FAF6F0] hover:bg-[#EAE0D0] aspect-square flex items-center justify-center text-xl sm:text-2xl';
+        btn.textContent = emoji;
+        btn.onclick = () => addSticker(emoji);
+        tray.appendChild(btn);
+      });
+    }
+
+    function addSticker(emoji) {
+      const canvas = document.getElementById('stripCanvas');
+      const x = canvas.width * (0.25 + Math.random() * 0.5);
+      const y = canvas.height * (0.25 + Math.random() * 0.5);
+      state.stickers.push({
+        emoji,
+        x,
+        y,
+        size: state.defaultStickerSize,
+      });
+      state.selectedStickerIdx = state.stickers.length - 1;
+      renderCanvas();
+    }
+
+    function updateSelectedStickerSize(val) {
+      const size = parseInt(val, 10);
+      state.defaultStickerSize = size;
+      document.getElementById('stickerSizeVal').textContent = size;
+      if (state.selectedStickerIdx >= 0 && state.stickers[state.selectedStickerIdx]) {
+        state.stickers[state.selectedStickerIdx].size = size;
+        renderCanvas();
+      }
+    }
+
+    function undoSticker() {
+      if (state.stickers.length > 0) {
+        state.stickers.pop();
+        state.selectedStickerIdx = state.stickers.length - 1;
+        renderCanvas();
+      }
+    }
+
+    function clearStickers() {
+      state.stickers = [];
+      state.selectedStickerIdx = -1;
+      renderCanvas();
+    }
+
+    // ==========================================
+    // 9. HIGH-RES CANVAS COMPOSITOR
+    // ==========================================
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    // Object-fit: cover math so images never stretch
+    function drawImageCover(ctx, img, x, y, w, h) {
+      const imgRatio = img.naturalWidth / img.naturalHeight;
+      const boxRatio = w / h;
+      let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+
+      if (imgRatio > boxRatio) {
+        sw = img.naturalHeight * boxRatio;
+        sx = (img.naturalWidth - sw) / 2;
+      } else {
+        sh = img.naturalWidth / boxRatio;
+        sy = (img.naturalHeight - sh) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    }
+
+    function drawBackgroundPattern(ctx, w, h, primary, secondary) {
+      ctx.fillStyle = primary;
+      ctx.fillRect(0, 0, w, h);
+
+      if (state.pattern === 'dots') {
+        ctx.fillStyle = secondary;
+        const step = 44;
+        for (let y = 20; y < h; y += step) {
+          for (let x = 20; x < w; x += step) {
+            ctx.beginPath();
+            ctx.arc(x + ((y / step) % 2 === 0 ? 0 : step / 2), y, 8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else if (state.pattern === 'checkered') {
+        ctx.fillStyle = secondary;
+        const size = 48;
+        for (let y = 0; y < h; y += size) {
+          for (let x = 0; x < w; x += size) {
+            if (((x / size) + (y / size)) % 2 === 0) {
+              ctx.globalAlpha = 0.55;
+              ctx.fillRect(x, y, size, size);
+              ctx.globalAlpha = 1;
+            }
+          }
+        }
+      } else if (state.pattern === 'stripes') {
+        ctx.fillStyle = secondary;
+        const stripeW = 28;
+        for (let x = 0; x < w; x += stripeW * 2) {
+          ctx.globalAlpha = 0.65;
+          ctx.fillRect(x, 0, stripeW, h);
+          ctx.globalAlpha = 1;
+        }
+      } else if (state.pattern === 'film') {
+        // Film sprocket holes on left & right edges
+        ctx.fillStyle = secondary;
+        const holeW = 22;
+        const holeH = 34;
+        const gap = 58;
+        for (let y = 28; y < h - 28; y += gap) {
+          drawRoundedRect(ctx, 14, y, holeW, holeH, 6);
+          ctx.fill();
+          drawRoundedRect(ctx, w - 14 - holeW, y, holeW, holeH, 6);
+          ctx.fill();
+        }
+      }
+    }
+
+    function applyFilmGrain(ctx, w, h) {
+      const grainCanvas = document.createElement('canvas');
+      grainCanvas.width = 160;
+      grainCanvas.height = 160;
+      const gCtx = grainCanvas.getContext('2d');
+      const imgData = gCtx.createImageData(160, 160);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const v = Math.random() * 255;
+        d[i] = v;
+        d[i + 1] = v;
+        d[i + 2] = v;
+        d[i + 3] = 24;
+      }
+      gCtx.putImageData(imgData, 0, 0);
+      const pattern = ctx.createPattern(grainCanvas, 'repeat');
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    function renderCanvas(forExport = false) {
+      const canvas = document.getElementById('stripCanvas');
+      const ctx = canvas.getContext('2d');
+      const layout = LAYOUTS[state.layout];
+
+      // High-res dimensions per layout
+      let cw = 640, ch = 1760;
+      let padX = 48, padTop = 52, padBottom = 170, gap = 28;
+      if (state.pattern === 'film') padX = 56;
+
+      if (layout.id === '1x4') {
+        cw = 640; ch = 1780;
+      } else if (layout.id === '1x3') {
+        cw = 640; ch = 1380;
+      } else if (layout.id === '2x2') {
+        cw = 1080; ch = 1280;
+        padX = 52; padTop = 52; padBottom = 180; gap = 28;
+      } else if (layout.id === '1x1') {
+        cw = 900; ch = 1120;
+        padX = 56; padTop = 56; padBottom = 220; gap = 0;
+      }
+
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
+
+      // Theme colors
+      const theme = COLOR_THEMES.find(t => t.id === state.themeId) || COLOR_THEMES[0];
+      const bgColor = state.swapColors ? theme.secondary : theme.primary;
+      const accentColor = state.swapColors ? theme.primary : theme.secondary;
+      const textColor = state.swapColors ? theme.textAlt : theme.text;
+
+      // 1. Background & Pattern
+      drawBackgroundPattern(ctx, cw, ch, bgColor, accentColor);
+
+      // 2. Photo Slots
+      const availW = cw - padX * 2 - gap * (layout.cols - 1);
+      const availH = ch - padTop - padBottom - gap * (layout.rows - 1);
+      const slotW = availW / layout.cols;
+      const slotH = availH / layout.rows;
+      const radius = state.rounded ? 24 : 0;
+      const filterObj = FILTERS.find(f => f.id === state.filter) || FILTERS[0];
+
+      let slotIdx = 0;
+      for (let r = 0; r < layout.rows; r++) {
+        for (let c = 0; c < layout.cols; c++) {
+          const x = padX + c * (slotW + gap);
+          const y = padTop + r * (slotH + gap);
+
+          ctx.save();
+          drawRoundedRect(ctx, x, y, slotW, slotH, radius);
+          ctx.clip();
+
+          // Placeholder background
+          ctx.fillStyle = '#E5DDD0';
+          ctx.fillRect(x, y, slotW, slotH);
+
+          const img = state.photos[slotIdx];
+          if (img) {
+            ctx.filter = filterObj.css;
+            drawImageCover(ctx, img, x, y, slotW, slotH);
+            ctx.filter = 'none';
+          } else {
+            ctx.fillStyle = '#9E9487';
+            ctx.font = '600 28px Prompt, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`ช่องรูปที่ ${slotIdx + 1}`, x + slotW / 2, y + slotH / 2);
+          }
+          ctx.restore();
+
+          // Optional Thin Black Photo Border
+          if (state.photoBorder) {
+            ctx.save();
+            drawRoundedRect(ctx, x, y, slotW, slotH, radius);
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#1A1A1A';
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          slotIdx++;
+        }
+      }
+
+      // 3. Footer Caption & Date Stamp
+      const footerCenterY = ch - padBottom / 2;
+      ctx.save();
+      ctx.fillStyle = textColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      let fontStr = '700 40px "Space Grotesk", "Prompt", sans-serif';
+      if (state.captionFont === 'serif') fontStr = 'italic 700 42px "Playfair Display", "Prompt", serif';
+      if (state.captionFont === 'cute') fontStr = '600 38px "Prompt", sans-serif';
+
+      ctx.font = fontStr;
+      const captionY = state.dateStamp ? footerCenterY - 16 : footerCenterY;
+      ctx.fillText(state.caption || '', cw / 2, captionY);
+
+      if (state.dateStamp) {
+        const now = new Date();
+        const dd = String(now.getDate()).padStart(2, '0');
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const yyyy = now.getFullYear();
+        ctx.font = '500 22px "Space Grotesk", monospace';
+        ctx.globalAlpha = 0.78;
+        ctx.fillText(`${dd}.${mm}.${yyyy}`, cw / 2, footerCenterY + 30);
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+
+      // 4. Optional Film Grain
+      if (state.grain) {
+        applyFilmGrain(ctx, cw, ch);
+      }
+
+      // 5. Interactive Stickers
+      state.stickers.forEach((st, idx) => {
+        ctx.save();
+        ctx.font = `${st.size}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(st.emoji, st.x, st.y);
+
+        // Selection ring (hidden during export)
+        if (!forExport && idx === state.selectedStickerIdx) {
+          ctx.strokeStyle = '#1A1A1A';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.arc(st.x, st.y, st.size * 0.65, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+    }
+
+    // ==========================================
+    // 10. CANVAS POINTER/TOUCH DRAG FOR STICKERS
+    // ==========================================
+    function getCanvasCoords(evt) {
+      const canvas = document.getElementById('stripCanvas');
+      const rect = canvas.getBoundingClientRect();
+      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+      return {
+        x: ((clientX - rect.left) / rect.width) * canvas.width,
+        y: ((clientY - rect.top) / rect.height) * canvas.height,
+      };
+    }
+
+    function onCanvasPointerDown(evt) {
+      if (!state.stickers.length) return;
+      const { x, y } = getCanvasCoords(evt);
+
+      // Hit test from top sticker down
+      for (let i = state.stickers.length - 1; i >= 0; i--) {
+        const st = state.stickers[i];
+        const dist = Math.hypot(x - st.x, y - st.y);
+        if (dist <= st.size * 0.75) {
+          state.draggingIdx = i;
+          state.selectedStickerIdx = i;
+          state.dragOffsetX = x - st.x;
+          state.dragOffsetY = y - st.y;
+          document.getElementById('stickerSizeSlider').value = st.size;
+          document.getElementById('stickerSizeVal').textContent = st.size;
+          renderCanvas();
+          if (evt.cancelable) evt.preventDefault();
+          return;
+        }
+      }
+      state.selectedStickerIdx = -1;
+      renderCanvas();
+    }
+
+    function onCanvasPointerMove(evt) {
+      if (state.draggingIdx === -1) return;
+      if (evt.cancelable) evt.preventDefault();
+      const { x, y } = getCanvasCoords(evt);
+      const st = state.stickers[state.draggingIdx];
+      st.x = x - state.dragOffsetX;
+      st.y = y - state.dragOffsetY;
+      renderCanvas();
+    }
+
+    function onCanvasPointerUp() {
+      state.draggingIdx = -1;
+    }
+
+    // ==========================================
+    // 11. EXPORT & SHARE FINAL IMAGE
+    // ==========================================
+    function downloadFinalImage() {
+      renderCanvas(true); // clean render without selection ring
+      const canvas = document.getElementById('stripCanvas');
+      const link = document.createElement('a');
+      link.download = `BEIGE-BOOTH-${Date.now()}.png`;
+      link.href = canvas.toDataURL('image/png', 1.0);
+      link.click();
+      renderCanvas(false);
+      showToast('บันทึกรูปภาพความละเอียดสูงแล้ว!', '⬇️');
+    }
+
+    async function shareFinalImage() {
+      renderCanvas(true);
+      const canvas = document.getElementById('stripCanvas');
+
+      try {
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png', 1.0));
+        const file = new File([blob], `BEIGE-BOOTH-${Date.now()}.png`, { type: 'image/png' });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            title: 'BEIGE BOOTH Photo Strip',
+            text: 'ถ่ายจาก BEIGE BOOTH ✨',
+            files: [file],
+          });
+          renderCanvas(false);
+          return;
+        }
+      } catch (err) {
+        // Fallback to download
+      }
+
+      renderCanvas(false);
+      downloadFinalImage();
+      showToast('เบราว์เซอร์นี้ไม่รองรับการแชร์ไฟล์ตรง จึงบันทึกรูปให้แทนครับ', '💾');
+    }
+
+    // ==========================================
+    // 12. INITIALIZATION
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderLayoutButtons();
+      renderFilterButtons();
+      renderColorThemes();
+      renderPatterns();
+      renderStickerTray();
+      renderThumbnails();
+      startCamera();
+
+      // Bind canvas drag events
+      const canvas = document.getElementById('stripCanvas');
+      canvas.addEventListener('mousedown', onCanvasPointerDown);
+      window.addEventListener('mousemove', onCanvasPointerMove);
+      window.addEventListener('mouseup', onCanvasPointerUp);
+
+      canvas.addEventListener('touchstart', onCanvasPointerDown, { passive: false });
+      window.addEventListener('touchmove', onCanvasPointerMove, { passive: false });
+      window.addEventListener('touchend', onCanvasPointerUp);
+    });
+  </script>
+</body>
+</html>
