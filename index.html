@@ -224,10 +224,11 @@
 
           <!-- Video Frame -->
           <div class="relative w-full aspect-[4/3] bg-[#1A1A1A] rounded-xl overflow-hidden border-2 border-[#1A1A1A] flex items-center justify-center">
-            <video id="webcamVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+            <video id="webcamVideo" autoplay playsinline muted class="absolute inset-0 w-full h-full object-cover"></video>
+            <canvas id="previewCanvas" class="hidden absolute inset-0 w-full h-full object-cover z-[1]"></canvas>
 
             <!-- Fallback UI when camera unavailable -->
-            <div id="cameraFallback" class="hidden absolute inset-0 bg-[#262320] text-[#FAF6F0] flex flex-col items-center justify-center p-6 text-center gap-3">
+            <div id="cameraFallback" class="hidden absolute inset-0 z-[5] bg-[#262320] text-[#FAF6F0] flex flex-col items-center justify-center p-6 text-center gap-3">
               <div class="text-4xl">📷</div>
               <p class="font-semibold text-base">ไม่สามารถเปิดกล้องได้ในขณะนี้</p>
               <p class="text-xs text-[#D6CEC2] max-w-xs">คุณสามารถอนุญาตสิทธิ์กล้องในเบราว์เซอร์ หรือกดปุ่มด้านล่างเพื่ออัปโหลดรูปจากเครื่องมาทำสตริปได้เลย</p>
@@ -701,11 +702,58 @@
     // ==========================================
     // 5. CAMERA MANAGEMENT
     // ==========================================
+    let previewRafId = null;
+
+    function stopLivePreview(hideCanvas = false) {
+      if (previewRafId !== null) {
+        cancelAnimationFrame(previewRafId);
+        previewRafId = null;
+      }
+      if (hideCanvas) {
+        const preview = document.getElementById('previewCanvas');
+        if (preview) preview.classList.add('hidden');
+      }
+    }
+
+    function startLivePreview() {
+      stopLivePreview(false);
+      const video = document.getElementById('webcamVideo');
+      const preview = document.getElementById('previewCanvas');
+      if (!video || !preview) return;
+      const pctx = preview.getContext('2d');
+      if (!pctx) return;
+
+      const tick = () => {
+        if (!mediaStream || state.mode !== 'capture') {
+          previewRafId = null;
+          return;
+        }
+        if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+          const maxDim = 960;
+          const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+          const tw = Math.round(video.videoWidth * scale);
+          const th = Math.round(video.videoHeight * scale);
+          if (preview.width !== tw || preview.height !== th) {
+            preview.width = tw;
+            preview.height = th;
+          }
+          pctx.drawImage(video, 0, 0, tw, th);
+          if (preview.classList.contains('hidden')) {
+            preview.classList.remove('hidden');
+          }
+        }
+        previewRafId = requestAnimationFrame(tick);
+      };
+      previewRafId = requestAnimationFrame(tick);
+    }
+
     async function startCamera() {
       const video = document.getElementById('webcamVideo');
       const fallback = document.getElementById('cameraFallback');
       const statusDot = document.getElementById('camStatusDot');
       const statusText = document.getElementById('camStatusText');
+
+      stopLivePreview(true);
 
       if (mediaStream) {
         mediaStream.getTracks().forEach(track => track.stop());
@@ -713,6 +761,7 @@
       }
 
       const showError = (msg, dotClass) => {
+        stopLivePreview(true);
         fallback.classList.remove('hidden');
         statusDot.className = `w-2.5 h-2.5 rounded-full ${dotClass} border border-[#1A1A1A]`;
         statusText.textContent = msg;
@@ -759,13 +808,26 @@
       statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 border border-[#1A1A1A]';
       statusText.textContent = 'กล้องพร้อมใช้งาน';
       applyVideoTransform();
+      if (state.mode === 'capture') startLivePreview();
     }
 
     function applyVideoTransform() {
       const video = document.getElementById('webcamVideo');
+      const preview = document.getElementById('previewCanvas');
       const filterObj = FILTERS.find(f => f.id === state.filter) || FILTERS[0];
-      video.style.transform = state.mirrored ? 'scaleX(-1)' : 'scaleX(1)';
-      video.style.filter = filterObj.css;
+      const transformVal = state.mirrored ? 'scaleX(-1) translateZ(0)' : 'scaleX(1) translateZ(0)';
+      if (video) {
+        video.style.transform = transformVal;
+        video.style.webkitTransform = transformVal;
+        video.style.filter = filterObj.css;
+        video.style.webkitFilter = filterObj.css;
+      }
+      if (preview) {
+        preview.style.transform = transformVal;
+        preview.style.webkitTransform = transformVal;
+        preview.style.filter = filterObj.css;
+        preview.style.webkitFilter = filterObj.css;
+      }
     }
 
     function toggleMirror() {
@@ -918,6 +980,7 @@
             if (state.photos.length < maxSlots) nextIdx = state.photos.length;
             else {
               state.photos = [];
+              clearFilteredCache();
               nextIdx = 0;
             }
           }
@@ -935,6 +998,7 @@
           const filledCount = state.photos.filter(Boolean).length;
           if (filledCount >= maxSlots) {
             state.photos = [];
+            clearFilteredCache();
             renderThumbnails();
           }
 
@@ -971,6 +1035,7 @@
 
     function resetAllPhotos() {
       state.photos = [];
+      clearFilteredCache();
       renderThumbnails();
       renderCanvas();
       updateShutterButtonLabel();
@@ -1011,6 +1076,8 @@
         navEdit.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold transition-all text-[#1A1A1A] hover:bg-[#FAF6F0]/60';
         mobCap.className = 'flex-1 py-1.5 rounded-xl border-2 border-[#1A1A1A] text-xs font-semibold bg-[#1A1A1A] text-[#FAF6F0]';
         mobEdit.className = 'flex-1 py-1.5 rounded-xl border-2 border-[#1A1A1A] text-xs font-semibold bg-[#FAF6F0] text-[#1A1A1A]';
+
+        if (mediaStream) startLivePreview();
       } else {
         capSec.classList.add('hidden');
         capSec.classList.remove('grid');
@@ -1022,6 +1089,7 @@
         mobEdit.className = 'flex-1 py-1.5 rounded-xl border-2 border-[#1A1A1A] text-xs font-semibold bg-[#1A1A1A] text-[#FAF6F0]';
         mobCap.className = 'flex-1 py-1.5 rounded-xl border-2 border-[#1A1A1A] text-xs font-semibold bg-[#FAF6F0] text-[#1A1A1A]';
 
+        stopLivePreview(false);
         renderCanvas();
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1055,6 +1123,7 @@
           img.className = 'w-full h-full object-cover';
           const filterObj = FILTERS.find(f => f.id === state.filter) || FILTERS[0];
           img.style.filter = filterObj.css;
+          img.style.webkitFilter = filterObj.css;
           slot.appendChild(img);
 
           const overlay = document.createElement('div');
@@ -1380,14 +1449,21 @@
       ctx.closePath();
     }
 
-    // ตรวจว่าเบราว์เซอร์รองรับ ctx.filter หรือไม่ (Safari/iOS ไม่รองรับ)
+    // ตรวจว่าเบราว์เซอร์รองรับ ctx.filter จริงหรือไม่ ด้วยการทดสอบวาดพิกเซลจริง
+    // (บน iOS Safari/Chrome ที่ไม่รองรับ การเซ็ต x.filter = '...' จะสร้าง property ธรรมดาขึ้นมา ทำให้เช็คแค่ string ผิดพลาดได้)
     const SUPPORTS_CTX_FILTER = (() => {
       try {
         const c = document.createElement('canvas');
         c.width = c.height = 1;
-        const x = c.getContext('2d');
+        const x = c.getContext('2d', { willReadFrequently: true });
+        if (!x || !('filter' in x) || x.filter !== 'none') return false;
         x.filter = 'grayscale(1)';
-        return x.filter === 'grayscale(1)';
+        if (x.filter !== 'grayscale(1)') return false;
+        x.fillStyle = '#ff0000';
+        x.fillRect(0, 0, 1, 1);
+        const d = x.getImageData(0, 0, 1, 1).data;
+        // ถ้า ctx.filter ทำงานจริง สีแดง (255,0,0) จะถูกแปลงเป็นสีเทา (R ≈ G ≈ B > 10)
+        return Math.abs(d[0] - d[1]) <= 2 && Math.abs(d[1] - d[2]) <= 2 && d[1] > 10;
       } catch (e) { return false; }
     })();
 
@@ -1402,88 +1478,147 @@
       y2k:      { contrast: 1.18, saturate: 1.45, brightness: 1.04 },
     };
 
-    function applyPixelFilter(ctx, x, y, w, h, filterId) {
+    const FILTER_CSS_ORDER = {
+      vintage: ['sepia', 'contrast', 'brightness', 'saturate'],
+      softpink: ['brightness', 'contrast', 'saturate', 'hue', 'sepia'],
+      bw: ['grayscale', 'contrast', 'brightness'],
+      cool: ['contrast', 'brightness', 'saturate', 'hue'],
+      dreamy: ['brightness', 'contrast', 'saturate'],
+      y2k: ['contrast', 'saturate', 'brightness'],
+    };
+
+    // คำนวณเมทริกซ์/ค่าสัมประสิทธิ์ล่วงหน้าไว้ครั้งเดียวต่อฟิลเตอร์ ไม่ต้องคำนวณซ้ำในลูปพิกเซล
+    const COMPILED_PIXEL_FILTERS = {};
+    function getCompiledFilterOps(filterId) {
+      if (COMPILED_PIXEL_FILTERS[filterId] !== undefined) return COMPILED_PIXEL_FILTERS[filterId];
       const f = PIXEL_FILTERS[filterId];
-      if (!f) return;
+      if (!f) {
+        COMPILED_PIXEL_FILTERS[filterId] = null;
+        return null;
+      }
+      const order = ['grayscale', 'sepia', 'hue', 'saturate', 'contrast', 'brightness'];
+      const steps = FILTER_CSS_ORDER[filterId] || order;
+      const ops = [];
+
+      for (const s of steps) {
+        const v = f[s];
+        if (v === undefined) continue;
+        if (s === 'brightness') {
+          ops.push({ type: 0, v });
+        } else if (s === 'contrast') {
+          ops.push({ type: 1, v, offset: 128 * (1 - v) });
+        } else if (s === 'grayscale') {
+          const a = 1 - v;
+          ops.push({
+            type: 2,
+            m00: 0.2126 + 0.7874 * a, m01: 0.7152 - 0.7152 * a, m02: 0.0722 - 0.0722 * a,
+            m10: 0.2126 - 0.2126 * a, m11: 0.7152 + 0.2848 * a, m12: 0.0722 - 0.0722 * a,
+            m20: 0.2126 - 0.2126 * a, m21: 0.7152 - 0.7152 * a, m22: 0.0722 + 0.9278 * a,
+          });
+        } else if (s === 'sepia') {
+          const a = 1 - v;
+          ops.push({
+            type: 2,
+            m00: 0.393 + 0.607 * a, m01: 0.769 - 0.769 * a, m02: 0.189 - 0.189 * a,
+            m10: 0.349 - 0.349 * a, m11: 0.686 + 0.314 * a, m12: 0.168 - 0.168 * a,
+            m20: 0.272 - 0.272 * a, m21: 0.534 - 0.534 * a, m22: 0.131 + 0.869 * a,
+          });
+        } else if (s === 'saturate') {
+          ops.push({
+            type: 2,
+            m00: 0.213 + 0.787 * v, m01: 0.715 - 0.715 * v, m02: 0.072 - 0.072 * v,
+            m10: 0.213 - 0.213 * v, m11: 0.715 + 0.285 * v, m12: 0.072 - 0.072 * v,
+            m20: 0.213 - 0.213 * v, m21: 0.715 - 0.715 * v, m22: 0.072 + 0.928 * v,
+          });
+        } else if (s === 'hue') {
+          const rad = (v * Math.PI) / 180;
+          const cos = Math.cos(rad), sin = Math.sin(rad);
+          ops.push({
+            type: 2,
+            m00: 0.213 + cos * 0.787 - sin * 0.213, m01: 0.715 - cos * 0.715 - sin * 0.715, m02: 0.072 - cos * 0.072 + sin * 0.928,
+            m10: 0.213 - cos * 0.213 + sin * 0.143, m11: 0.715 + cos * 0.285 + sin * 0.140, m12: 0.072 - cos * 0.072 - sin * 0.283,
+            m20: 0.213 - cos * 0.213 - sin * 0.787, m21: 0.715 - cos * 0.715 + sin * 0.715, m22: 0.072 + cos * 0.928 + sin * 0.072,
+          });
+        }
+      }
+      COMPILED_PIXEL_FILTERS[filterId] = ops;
+      return ops;
+    }
+
+    function applyPixelFilter(ctx, x, y, w, h, filterId) {
+      const ops = getCompiledFilterOps(filterId);
+      if (!ops || !ops.length) return;
       x = Math.floor(x); y = Math.floor(y); w = Math.ceil(w); h = Math.ceil(h);
+      if (w <= 0 || h <= 0) return;
       const imgData = ctx.getImageData(x, y, w, h);
       const d = imgData.data;
-      const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
+      const opCount = ops.length;
 
-      // เรียงตามลำดับเดียวกับค่า CSS ในรายการ FILTERS
-      const order = ['grayscale', 'sepia', 'hue', 'saturate', 'contrast', 'brightness'];
-      const cssOrder = {
-        vintage: ['sepia', 'contrast', 'brightness', 'saturate'],
-        softpink: ['brightness', 'contrast', 'saturate', 'hue', 'sepia'],
-        bw: ['grayscale', 'contrast', 'brightness'],
-        cool: ['contrast', 'brightness', 'saturate', 'hue'],
-        dreamy: ['brightness', 'contrast', 'saturate'],
-        y2k: ['contrast', 'saturate', 'brightness'],
-      };
-      const steps = cssOrder[filterId] || order;
-
-      for (let i = 0; i < d.length; i += 4) {
+      for (let i = 0, len = d.length; i < len; i += 4) {
         let r = d[i], g = d[i + 1], b = d[i + 2];
 
-        for (const s of steps) {
-          const v = f[s];
-          if (v === undefined) continue;
-
-          if (s === 'brightness') {
-            r *= v; g *= v; b *= v;
-          } else if (s === 'contrast') {
-            r = (r - 128) * v + 128;
-            g = (g - 128) * v + 128;
-            b = (b - 128) * v + 128;
-          } else if (s === 'grayscale') {
-            const a = 1 - v;
-            const nr = (0.2126 + 0.7874 * a) * r + (0.7152 - 0.7152 * a) * g + (0.0722 - 0.0722 * a) * b;
-            const ng = (0.2126 - 0.2126 * a) * r + (0.7152 + 0.2848 * a) * g + (0.0722 - 0.0722 * a) * b;
-            const nb = (0.2126 - 0.2126 * a) * r + (0.7152 - 0.7152 * a) * g + (0.0722 + 0.9278 * a) * b;
-            r = nr; g = ng; b = nb;
-          } else if (s === 'sepia') {
-            const a = 1 - v;
-            const nr = (0.393 + 0.607 * a) * r + (0.769 - 0.769 * a) * g + (0.189 - 0.189 * a) * b;
-            const ng = (0.349 - 0.349 * a) * r + (0.686 + 0.314 * a) * g + (0.168 - 0.168 * a) * b;
-            const nb = (0.272 - 0.272 * a) * r + (0.534 - 0.534 * a) * g + (0.131 + 0.869 * a) * b;
-            r = nr; g = ng; b = nb;
-          } else if (s === 'saturate') {
-            const nr = (0.213 + 0.787 * v) * r + (0.715 - 0.715 * v) * g + (0.072 - 0.072 * v) * b;
-            const ng = (0.213 - 0.213 * v) * r + (0.715 + 0.285 * v) * g + (0.072 - 0.072 * v) * b;
-            const nb = (0.213 - 0.213 * v) * r + (0.715 - 0.715 * v) * g + (0.072 + 0.928 * v) * b;
-            r = nr; g = ng; b = nb;
-          } else if (s === 'hue') {
-            const rad = (v * Math.PI) / 180;
-            const cos = Math.cos(rad), sin = Math.sin(rad);
-            const nr = (0.213 + cos * 0.787 - sin * 0.213) * r + (0.715 - cos * 0.715 - sin * 0.715) * g + (0.072 - cos * 0.072 + sin * 0.928) * b;
-            const ng = (0.213 - cos * 0.213 + sin * 0.143) * r + (0.715 + cos * 0.285 + sin * 0.140) * g + (0.072 - cos * 0.072 - sin * 0.283) * b;
-            const nb = (0.213 - cos * 0.213 - sin * 0.787) * r + (0.715 - cos * 0.715 + sin * 0.715) * g + (0.072 + cos * 0.928 + sin * 0.072) * b;
+        for (let k = 0; k < opCount; k++) {
+          const op = ops[k];
+          if (op.type === 0) {
+            r *= op.v; g *= op.v; b *= op.v;
+          } else if (op.type === 1) {
+            r = r * op.v + op.offset;
+            g = g * op.v + op.offset;
+            b = b * op.v + op.offset;
+          } else {
+            const nr = op.m00 * r + op.m01 * g + op.m02 * b;
+            const ng = op.m10 * r + op.m11 * g + op.m12 * b;
+            const nb = op.m20 * r + op.m21 * g + op.m22 * b;
             r = nr; g = ng; b = nb;
           }
           // กันค่าล้นระหว่างขั้นตอน เหมือนที่เบราว์เซอร์ทำ
-          r = clamp(r); g = clamp(g); b = clamp(b);
+          r = r < 0 ? 0 : r > 255 ? 255 : r;
+          g = g < 0 ? 0 : g > 255 ? 255 : g;
+          b = b < 0 ? 0 : b > 255 ? 255 : b;
         }
 
         d[i] = r; d[i + 1] = g; d[i + 2] = b;
       }
       ctx.putImageData(imgData, x, y);
     }
-    
+
+    let nextImgUid = 1;
+    const MAX_FILTER_CACHE = 16;
     const filteredCache = new Map();
+
+    function clearFilteredCache() {
+      filteredCache.forEach((c) => { c.width = 0; c.height = 0; });
+      filteredCache.clear();
+    }
+
     function getFilteredCanvas(img, tw, th, filterId) {
-      const key = `${img.src.length}_${img.src.slice(-40)}_${tw}x${th}_${filterId}`;
-      if (filteredCache.has(key)) return filteredCache.get(key);
+      if (!img._uid) img._uid = nextImgUid++;
+      const key = `${img._uid}_${tw}x${th}_${filterId}`;
+      if (filteredCache.has(key)) {
+        const cached = filteredCache.get(key);
+        // ย้ายไปท้าย Map เพื่อคง LRU
+        filteredCache.delete(key);
+        filteredCache.set(key, cached);
+        return cached;
+      }
       const tmp = document.createElement('canvas');
       tmp.width = tw; tmp.height = th;
       const tctx = tmp.getContext('2d', { willReadFrequently: true });
       drawImageCover(tctx, img, 0, 0, tw, th);
       applyPixelFilter(tctx, 0, 0, tw, th, filterId);
-      if (filteredCache.size > 24) filteredCache.delete(filteredCache.keys().next().value);
+      if (filteredCache.size >= MAX_FILTER_CACHE) {
+        const oldestKey = filteredCache.keys().next().value;
+        const oldestCanvas = filteredCache.get(oldestKey);
+        if (oldestCanvas) { oldestCanvas.width = 0; oldestCanvas.height = 0; }
+        filteredCache.delete(oldestKey);
+      }
       filteredCache.set(key, tmp);
       return tmp;
     }
+
     // Object-fit: cover math so images never stretch
     function drawImageCover(ctx, img, x, y, w, h) {
+      if (!img || !img.naturalWidth || !img.naturalHeight) return;
       const imgRatio = img.naturalWidth / img.naturalHeight;
       const boxRatio = w / h;
       let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
@@ -1642,12 +1777,8 @@
               drawImageCover(ctx, img, x, y, slotW, slotH);
             } else {
               const tw = Math.ceil(slotW), th = Math.ceil(slotH);
-              const tmp = document.createElement('canvas');
-              tmp.width = tw; tmp.height = th;
-              const tctx = tmp.getContext('2d', { willReadFrequently: true });
-              drawImageCover(tctx, img, 0, 0, tw, th);
-              applyPixelFilter(tctx, 0, 0, tw, th, state.filter);
-              ctx.drawImage(tmp, x, y, slotW, slotH);
+              const filtered = getFilteredCanvas(img, tw, th, state.filter);
+              ctx.drawImage(filtered, x, y, slotW, slotH);
             }
           } else {
             ctx.fillStyle = '#9E9487';
