@@ -147,6 +147,30 @@
     </div>
   </div>
 
+  <!-- Save Image Modal (iOS / Safari Fallback) -->
+  <div id="saveImageModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onclick="if (event.target === this) closeSaveImageModal()">
+    <div class="neo-card w-full max-w-sm p-4 sm:p-5 flex flex-col items-center gap-3 max-h-[92vh] overflow-y-auto">
+      <div class="w-full flex items-center justify-between gap-2">
+        <h3 class="text-sm font-bold flex items-center gap-1.5"><span>🖼️</span> บันทึกรูปภาพของคุณ</h3>
+        <button type="button" onclick="closeSaveImageModal()" aria-label="ปิดหน้าต่าง" class="neo-pill bg-[#FAF6F0] px-2.5 py-0.5 text-xs font-bold hover:bg-[#EAE0D0]">✕ ปิด</button>
+      </div>
+      <p class="text-xs text-[#5C5346] text-center bg-[#F3ECE1] border-2 border-[#1A1A1A] rounded-xl px-3 py-2 w-full">
+        แตะค้างที่รูปภาพด้านล่าง แล้วเลือก <strong>“เพิ่มไปยังแอปรูปภาพ”</strong> หรือ <strong>“บันทึกรูปภาพ”</strong>
+      </p>
+      <div class="w-full flex justify-center py-1">
+        <img id="saveModalImg" alt="BEIGE BOOTH Photo Strip" class="max-h-[54vh] w-auto rounded-lg border-2 border-[#1A1A1A] shadow-[4px_4px_0px_#1A1A1A] bg-white" style="-webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto;" />
+      </div>
+      <div class="w-full flex gap-2">
+        <a id="saveModalDownloadLink" href="#" download="BEIGE-BOOTH.png" class="neo-btn flex-1 bg-[#1A1A1A] text-[#FAF6F0] py-2.5 px-3 text-xs font-bold flex items-center justify-center gap-1.5 text-center">
+          <span>⬇️</span> ดาวน์โหลดไฟล์
+        </a>
+        <button type="button" id="saveModalShareBtn" onclick="shareFromSaveModal()" class="hidden neo-btn flex-1 bg-[#F9D1DF] text-[#1A1A1A] py-2.5 px-3 text-xs font-bold flex items-center justify-center gap-1.5">
+          <span>📤</span> แชร์ / บันทึก
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Top Navigation Bar -->
   <header class="sticky top-0 z-40 bg-[#F3ECE1]/95 backdrop-blur-sm border-b-2 border-[#1A1A1A]">
     <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
@@ -2027,41 +2051,172 @@
     // ==========================================
     // 11. EXPORT & SHARE FINAL IMAGE
     // ==========================================
-    function downloadFinalImage() {
+    let activeSaveModalExport = null;
+    let activeSaveModalBlobUrl = null;
+
+    function isIOSDevice() {
+      const ua = navigator.userAgent || '';
+      return /iP(hone|ad|od)/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    function buildFinalImageExport() {
       renderCanvas(true); // clean render without selection ring
       const canvas = document.getElementById('stripCanvas');
-      const link = document.createElement('a');
-      link.download = `BEIGE-BOOTH-${Date.now()}.png`;
-      link.href = canvas.toDataURL('image/png', 1.0);
-      link.click();
+      const filename = `BEIGE-BOOTH-${Date.now()}.png`;
+      const dataUrl = canvas.toDataURL('image/png', 1.0);
       renderCanvas(false);
-      showToast('บันทึกรูปภาพความละเอียดสูงแล้ว!', '⬇️');
+
+      // แปลง Data URL -> Blob แบบ synchronous เพื่อคง User Gesture บน Safari
+      const base64 = dataUrl.split(',')[1] || '';
+      const bin = atob(base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const blob = new Blob([bytes], { type: 'image/png' });
+      const file = typeof File !== 'undefined' ? new File([blob], filename, { type: 'image/png' }) : null;
+      return { dataUrl, blob, file, filename };
+    }
+
+    function canNativeShareFile(file) {
+      try {
+        return !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.rel = 'noopener';
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      // หน่วงเวลา revoke เพื่อไม่ให้ Safari ตัดการดาวน์โหลดกลางทาง
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+
+    function openSaveImageModal(exp) {
+      closeSaveImageModal();
+      activeSaveModalExport = exp;
+      activeSaveModalBlobUrl = URL.createObjectURL(exp.blob);
+
+      const modal = document.getElementById('saveImageModal');
+      const img = document.getElementById('saveModalImg');
+      const dlLink = document.getElementById('saveModalDownloadLink');
+      const shareBtn = document.getElementById('saveModalShareBtn');
+
+      img.src = exp.dataUrl;
+      dlLink.href = activeSaveModalBlobUrl;
+      dlLink.download = exp.filename;
+
+      if (canNativeShareFile(exp.file)) {
+        shareBtn.classList.remove('hidden');
+      } else {
+        shareBtn.classList.add('hidden');
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function closeSaveImageModal() {
+      const modal = document.getElementById('saveImageModal');
+      if (modal) modal.classList.add('hidden');
+      if (activeSaveModalBlobUrl) {
+        const oldUrl = activeSaveModalBlobUrl;
+        activeSaveModalBlobUrl = null;
+        setTimeout(() => URL.revokeObjectURL(oldUrl), 5000);
+      }
+      activeSaveModalExport = null;
+    }
+
+    async function shareFromSaveModal() {
+      if (!activeSaveModalExport || !canNativeShareFile(activeSaveModalExport.file)) return;
+      try {
+        await navigator.share({
+          title: 'BEIGE BOOTH Photo Strip',
+          files: [activeSaveModalExport.file],
+        });
+        showToast('บันทึกรูปภาพเรียบร้อยแล้ว!', '⬇️');
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        showToast('แตะค้างที่รูปภาพเพื่อบันทึกลงอัลบั้มได้เลยครับ', '🖼️');
+      }
+    }
+
+    async function downloadFinalImage() {
+      let exp;
+      try {
+        exp = buildFinalImageExport();
+      } catch (err) {
+        showToast('ไม่สามารถสร้างไฟล์รูปภาพได้ กรุณาลองใหม่', '⚠️');
+        return;
+      }
+
+      // บน iOS / iPadOS: ใช้ Native Share Sheet เพื่อบันทึกเข้าแอปรูปภาพ (Photos) โดยตรง
+      // หากไม่รองรับหรือถูกบล็อก (เช่น LINE/IG in-app browser) ให้เปิด Modal กดค้างที่ <img>
+      if (isIOSDevice()) {
+        if (canNativeShareFile(exp.file)) {
+          try {
+            await navigator.share({
+              title: 'BEIGE BOOTH Photo Strip',
+              files: [exp.file],
+            });
+            showToast('บันทึกรูปภาพเรียบร้อยแล้ว!', '⬇️');
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        openSaveImageModal(exp);
+        showToast('แตะค้างที่รูปภาพเพื่อบันทึกลงอัลบั้ม', '🖼️');
+        return;
+      }
+
+      // บน macOS Safari / Android / Windows: ใช้ Blob URL + ต่อ <a> เข้า DOM
+      try {
+        triggerBlobDownload(exp.blob, exp.filename);
+        showToast('บันทึกรูปภาพความละเอียดสูงแล้ว!', '⬇️');
+      } catch (err) {
+        openSaveImageModal(exp);
+      }
     }
 
     async function shareFinalImage() {
-      renderCanvas(true);
-      const canvas = document.getElementById('stripCanvas');
-
+      let exp;
       try {
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png', 1.0));
-        const file = new File([blob], `BEIGE-BOOTH-${Date.now()}.png`, { type: 'image/png' });
+        exp = buildFinalImageExport();
+      } catch (err) {
+        showToast('ไม่สามารถสร้างไฟล์รูปภาพได้ กรุณาลองใหม่', '⚠️');
+        return;
+      }
 
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      if (canNativeShareFile(exp.file)) {
+        try {
           await navigator.share({
             title: 'BEIGE BOOTH Photo Strip',
             text: 'ถ่ายจาก BEIGE BOOTH ✨',
-            files: [file],
+            files: [exp.file],
           });
-          renderCanvas(false);
           return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
         }
-      } catch (err) {
-        // Fallback to download
       }
 
-      renderCanvas(false);
-      downloadFinalImage();
-      showToast('เบราว์เซอร์นี้ไม่รองรับการแชร์ไฟล์ตรง จึงบันทึกรูปให้แทนครับ', '💾');
+      if (isIOSDevice()) {
+        openSaveImageModal(exp);
+        showToast('แตะค้างที่รูปภาพเพื่อบันทึกหรือแชร์ได้เลยครับ', '🖼️');
+        return;
+      }
+
+      try {
+        triggerBlobDownload(exp.blob, exp.filename);
+        showToast('เบราว์เซอร์นี้ไม่รองรับการแชร์ไฟล์ตรง จึงบันทึกรูปให้แทนครับ', '💾');
+      } catch (err) {
+        openSaveImageModal(exp);
+      }
     }
 
     // ==========================================
@@ -2083,8 +2238,12 @@
       canvas.addEventListener('pointerup', onCanvasPointerUp);
       canvas.addEventListener('pointercancel', onCanvasPointerUp);
 
-      // กด Delete / Backspace เพื่อลบสติ๊กเกอร์ที่เลือก (บนคอมพิวเตอร์)
+      // กด Escape เพื่อปิด Save Modal หรือ Delete/Backspace เพื่อลบสติ๊กเกอร์ที่เลือก
       window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeSaveImageModal();
+          return;
+        }
         if (state.mode !== 'edit') return;
         const tag = (e.target.tagName || '').toLowerCase();
         if (tag === 'input' || tag === 'textarea') return;
