@@ -1380,6 +1380,108 @@
       ctx.closePath();
     }
 
+    // ตรวจว่าเบราว์เซอร์รองรับ ctx.filter หรือไม่ (Safari/iOS ไม่รองรับ)
+    const SUPPORTS_CTX_FILTER = (() => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = c.height = 1;
+        const x = c.getContext('2d');
+        x.filter = 'grayscale(1)';
+        return x.filter === 'grayscale(1)';
+      } catch (e) { return false; }
+    })();
+
+    // ฟิลเตอร์แบบแก้ทีละพิกเซล (สูตรเดียวกับ CSS filter spec)
+    const PIXEL_FILTERS = {
+      normal: null,
+      vintage:  { sepia: 0.35, contrast: 1.08, brightness: 1.03, saturate: 1.15 },
+      softpink: { brightness: 1.06, contrast: 0.95, saturate: 1.12, hue: -10, sepia: 0.12 },
+      bw:       { grayscale: 1, contrast: 1.22, brightness: 1.02 },
+      cool:     { contrast: 1.06, brightness: 1.02, saturate: 0.92, hue: 14 },
+      dreamy:   { brightness: 1.1, contrast: 0.88, saturate: 1.15 },
+      y2k:      { contrast: 1.18, saturate: 1.45, brightness: 1.04 },
+    };
+
+    function applyPixelFilter(ctx, x, y, w, h, filterId) {
+      const f = PIXEL_FILTERS[filterId];
+      if (!f) return;
+      x = Math.floor(x); y = Math.floor(y); w = Math.ceil(w); h = Math.ceil(h);
+      const imgData = ctx.getImageData(x, y, w, h);
+      const d = imgData.data;
+      const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
+
+      // เรียงตามลำดับเดียวกับค่า CSS ในรายการ FILTERS
+      const order = ['grayscale', 'sepia', 'hue', 'saturate', 'contrast', 'brightness'];
+      const cssOrder = {
+        vintage: ['sepia', 'contrast', 'brightness', 'saturate'],
+        softpink: ['brightness', 'contrast', 'saturate', 'hue', 'sepia'],
+        bw: ['grayscale', 'contrast', 'brightness'],
+        cool: ['contrast', 'brightness', 'saturate', 'hue'],
+        dreamy: ['brightness', 'contrast', 'saturate'],
+        y2k: ['contrast', 'saturate', 'brightness'],
+      };
+      const steps = cssOrder[filterId] || order;
+
+      for (let i = 0; i < d.length; i += 4) {
+        let r = d[i], g = d[i + 1], b = d[i + 2];
+
+        for (const s of steps) {
+          const v = f[s];
+          if (v === undefined) continue;
+
+          if (s === 'brightness') {
+            r *= v; g *= v; b *= v;
+          } else if (s === 'contrast') {
+            r = (r - 128) * v + 128;
+            g = (g - 128) * v + 128;
+            b = (b - 128) * v + 128;
+          } else if (s === 'grayscale') {
+            const a = 1 - v;
+            const nr = (0.2126 + 0.7874 * a) * r + (0.7152 - 0.7152 * a) * g + (0.0722 - 0.0722 * a) * b;
+            const ng = (0.2126 - 0.2126 * a) * r + (0.7152 + 0.2848 * a) * g + (0.0722 - 0.0722 * a) * b;
+            const nb = (0.2126 - 0.2126 * a) * r + (0.7152 - 0.7152 * a) * g + (0.0722 + 0.9278 * a) * b;
+            r = nr; g = ng; b = nb;
+          } else if (s === 'sepia') {
+            const a = 1 - v;
+            const nr = (0.393 + 0.607 * a) * r + (0.769 - 0.769 * a) * g + (0.189 - 0.189 * a) * b;
+            const ng = (0.349 - 0.349 * a) * r + (0.686 + 0.314 * a) * g + (0.168 - 0.168 * a) * b;
+            const nb = (0.272 - 0.272 * a) * r + (0.534 - 0.534 * a) * g + (0.131 + 0.869 * a) * b;
+            r = nr; g = ng; b = nb;
+          } else if (s === 'saturate') {
+            const nr = (0.213 + 0.787 * v) * r + (0.715 - 0.715 * v) * g + (0.072 - 0.072 * v) * b;
+            const ng = (0.213 - 0.213 * v) * r + (0.715 + 0.285 * v) * g + (0.072 - 0.072 * v) * b;
+            const nb = (0.213 - 0.213 * v) * r + (0.715 - 0.715 * v) * g + (0.072 + 0.928 * v) * b;
+            r = nr; g = ng; b = nb;
+          } else if (s === 'hue') {
+            const rad = (v * Math.PI) / 180;
+            const cos = Math.cos(rad), sin = Math.sin(rad);
+            const nr = (0.213 + cos * 0.787 - sin * 0.213) * r + (0.715 - cos * 0.715 - sin * 0.715) * g + (0.072 - cos * 0.072 + sin * 0.928) * b;
+            const ng = (0.213 - cos * 0.213 + sin * 0.143) * r + (0.715 + cos * 0.285 + sin * 0.140) * g + (0.072 - cos * 0.072 - sin * 0.283) * b;
+            const nb = (0.213 - cos * 0.213 - sin * 0.787) * r + (0.715 - cos * 0.715 + sin * 0.715) * g + (0.072 + cos * 0.928 + sin * 0.072) * b;
+            r = nr; g = ng; b = nb;
+          }
+          // กันค่าล้นระหว่างขั้นตอน เหมือนที่เบราว์เซอร์ทำ
+          r = clamp(r); g = clamp(g); b = clamp(b);
+        }
+
+        d[i] = r; d[i + 1] = g; d[i + 2] = b;
+      }
+      ctx.putImageData(imgData, x, y);
+    }
+    
+    const filteredCache = new Map();
+    function getFilteredCanvas(img, tw, th, filterId) {
+      const key = `${img.src.length}_${img.src.slice(-40)}_${tw}x${th}_${filterId}`;
+      if (filteredCache.has(key)) return filteredCache.get(key);
+      const tmp = document.createElement('canvas');
+      tmp.width = tw; tmp.height = th;
+      const tctx = tmp.getContext('2d', { willReadFrequently: true });
+      drawImageCover(tctx, img, 0, 0, tw, th);
+      applyPixelFilter(tctx, 0, 0, tw, th, filterId);
+      if (filteredCache.size > 24) filteredCache.delete(filteredCache.keys().next().value);
+      filteredCache.set(key, tmp);
+      return tmp;
+    }
     // Object-fit: cover math so images never stretch
     function drawImageCover(ctx, img, x, y, w, h) {
       const imgRatio = img.naturalWidth / img.naturalHeight;
@@ -1532,9 +1634,21 @@
 
           const img = state.photos[slotIdx];
           if (img) {
-            ctx.filter = filterObj.css;
-            drawImageCover(ctx, img, x, y, slotW, slotH);
-            ctx.filter = 'none';
+            if (SUPPORTS_CTX_FILTER) {
+              ctx.filter = filterObj.css;
+              drawImageCover(ctx, img, x, y, slotW, slotH);
+              ctx.filter = 'none';
+            } else if (state.filter === 'normal') {
+              drawImageCover(ctx, img, x, y, slotW, slotH);
+            } else {
+              const tw = Math.ceil(slotW), th = Math.ceil(slotH);
+              const tmp = document.createElement('canvas');
+              tmp.width = tw; tmp.height = th;
+              const tctx = tmp.getContext('2d', { willReadFrequently: true });
+              drawImageCover(tctx, img, 0, 0, tw, th);
+              applyPixelFilter(tctx, 0, 0, tw, th, state.filter);
+              ctx.drawImage(tmp, x, y, slotW, slotH);
+            }
           } else {
             ctx.fillStyle = '#9E9487';
             ctx.font = '600 28px Prompt, sans-serif';
